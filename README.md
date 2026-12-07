@@ -1,10 +1,11 @@
 # EmotifilterFX (web)
 
 Live camera filters that follow your expression: smile for a rainbow, frown for tears.
+No camera? Use a photo or video file instead.
 
 This is a browser rebuild of [EmotifilterFX](https://github.com/parthgu/EmotifilterFX), a
 2023 computer vision class project written in C++ with OpenCV. Everything runs in the
-browser tab; video is never uploaded.
+browser tab; photos and video are never uploaded.
 
 ## Run it
 
@@ -17,6 +18,13 @@ npm run dev
 
 Open the address it prints (usually http://localhost:5173) and press **Start camera**.
 Browsers only allow camera access on `localhost` or over https.
+
+Without a camera, press **Use a photo or video**, or drop a file anywhere on the page.
+The file is read on the device and shown the right way round (the camera picture is
+mirrored like a selfie; files are not). A video plays muted on a loop. **Close** lets go
+of the file and returns to the opening screen. Which formats open depends on the browser:
+JPEG, PNG, WebP, MP4 and WebM work almost everywhere.
+The shutter under the picture works on a file too and saves it as shown, not mirrored.
 
 `npm run build` writes a static site to `dist/` that can be hosted anywhere.
 
@@ -50,7 +58,7 @@ because browsers only open the share sheet after a tap. Files are named like
 
 ## Development options
 
-- Press `D` while the camera is on to show the landmarks and live scores.
+- Press `D` while the camera or a file is showing to see the landmarks and live scores.
 - `?debug=1` opens that view from the start.
 - `?force=happy` or `?force=sad` shows a filter regardless of expression.
 
@@ -59,6 +67,7 @@ because browsers only open the share sheet after a tap. Files are named like
 | Path | What it is |
 | --- | --- |
 | `src/main.ts` | Camera, render loop and on-screen readout |
+| `src/media.ts` | Opening a photo or video file, by button or by drag and drop |
 | `src/tracker.ts` | Loads the face tracker |
 | `src/emotion.ts` | Turns scores into happy / sad / neutral |
 | `src/geometry.ts` | Landmark anchor points and the mouth-droop measure |

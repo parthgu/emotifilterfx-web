@@ -1,0 +1,67 @@
+/* Styles for opening a photo or video file. Colours come from style.css. */
+
+/* The quiet second action under the Start camera button. */
+.file-action {
+  margin-top: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  /* Keeps the focus ring clear of the button above. */
+  outline-offset: 0;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.file-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+  text-decoration: none;
+}
+
+/* With the link above it, the status line needs less room of its own. */
+.file-action + input + .status {
+  margin-top: 8px;
+}
+
+/* A video file's element only feeds the canvas, like the camera's. */
+.file-video {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Shown while a file is dragged over the page. */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: color-mix(in srgb, var(--page) 90%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  /* Lets the drag events through to the page underneath. */
+  pointer-events: none;
+}
+
+.drop-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 2px solid var(--accent);
+  border-radius: clamp(16px, 2.2vw, 26px);
+}
+
+.drop-overlay p {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(1.5rem, 3.6vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
