@@ -1,0 +1,185 @@
+/* ---------- Filter picker ---------- */
+
+/* A strip over the bottom edge of the picture, in the same dark capsule style
+   as the status label. Colours come from style.css. */
+
+.frame {
+  --picker-edge: 14px;
+  --picker-height: 42px;
+  /* How far up from the bottom of the picture the picker reaches. */
+  --picker-reach: calc(var(--picker-edge) + var(--picker-height));
+}
+
+.picker {
+  position: absolute;
+  left: 50%;
+  bottom: var(--picker-edge);
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--picker-edge));
+  border-radius: 980px;
+  overflow: hidden;
+  background: rgba(28, 28, 30, 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  color: #ffffff;
+}
+
+/* Scrolls sideways when the picture is too narrow for every item. */
+.picker-strip {
+  --fade-before: 0px;
+  --fade-after: 0px;
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: var(--picker-height);
+  padding: 3px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000000 var(--fade-before),
+    #000000 calc(100% - var(--fade-after)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000000 var(--fade-before),
+    #000000 calc(100% - var(--fade-after)),
+    transparent
+  );
+}
+
+.picker-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* Items fade out at an end that has more to scroll to. */
+.picker-strip[data-more-before] {
+  --fade-before: 28px;
+}
+
+.picker-strip[data-more-after] {
+  --fade-after: 28px;
+}
+
+.picker-item {
+  position: relative;
+  flex: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.picker-item input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.picker-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 44px;
+  padding: 0 13px;
+  justify-content: center;
+  border-radius: 980px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.82);
+  transition: background-color 200ms var(--ease), color 200ms var(--ease);
+}
+
+.picker-item:hover .picker-face {
+  color: #ffffff;
+}
+
+.picker-item input:checked + .picker-face {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+/* White, and drawn inside the item: the strip clips anything outside it, and
+   the accent blue is hard to see over a picture. */
+.picker-item input:focus-visible + .picker-face {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+/* The level under a filter's name: how strongly its expression is being read.
+   Every meter is the same length, so one can be compared with another. */
+.picker-meter {
+  position: absolute;
+  left: calc(50% - 12px);
+  bottom: 6px;
+  width: 24px;
+  height: 3px;
+  border-radius: 1.5px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.picker-meter i {
+  display: block;
+  height: 100%;
+  background: #ffffff;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms var(--ease), background-color 300ms var(--ease);
+}
+
+/* In Auto, the meter of the filter that has switched on takes the colour of
+   the status dot. */
+.picker-item[data-on][data-choice='happy'] .picker-meter i {
+  background: var(--happy);
+}
+
+.picker-item[data-on][data-choice='sad'] .picker-meter i {
+  background: var(--sad);
+}
+
+.picker-item[data-on][data-choice='surprised'] .picker-meter i {
+  background: var(--surprised);
+}
+
+.picker-item[data-on][data-choice='angry'] .picker-meter i {
+  background: var(--angry);
+}
+
+.picker-item[data-on][data-choice='wink'] .picker-meter i {
+  background: var(--wink);
+}
+
+/* ---------- Making room over the picture ---------- */
+
+/* The developer view and the capture messages used to sit on the bottom edge;
+   both now stop above the picker. */
+.frame #debug-panel {
+  bottom: calc(var(--picker-reach) + 8px);
+  max-height: calc(100% - var(--picker-reach) - 22px);
+}
+
+.frame .capture-note {
+  bottom: calc(var(--picker-reach) + 8px);
+}
+
+@media (max-width: 600px) {
+  .frame {
+    --picker-edge: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker-face,
+  .picker-meter i {
+    transition: none;
+  }
+}
