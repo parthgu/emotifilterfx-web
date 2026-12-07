@@ -12,6 +12,9 @@
   /* Status colours, tuned to read on the dark capsule over video. */
   --happy: #ffd60a;
   --sad: #64b5ff;
+  --surprised: #ff9f0a;
+  --angry: #ff453a;
+  --wink: #bf5af2;
   --idle: #98989d;
 
   --nav-height: 52px;
@@ -285,6 +288,21 @@ body[data-emotion='sad'] .capsule .dot {
   box-shadow: none;
 }
 
+body[data-emotion='surprised'] .capsule .dot {
+  background: var(--surprised);
+  box-shadow: none;
+}
+
+body[data-emotion='angry'] .capsule .dot {
+  background: var(--angry);
+  box-shadow: none;
+}
+
+body[data-emotion='wink'] .capsule .dot {
+  background: var(--wink);
+  box-shadow: none;
+}
+
 .hint {
   flex: none;
   height: var(--hint-height);
@@ -312,6 +330,9 @@ body[data-emotion='sad'] .capsule .dot {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 11px;
   line-height: 1.7;
+  /* The list is taller than the picture on a phone; scroll it there. */
+  max-height: calc(100% - 28px);
+  overflow-y: auto;
 }
 
 #debug-panel div {

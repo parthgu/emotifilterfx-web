@@ -11,6 +11,14 @@ export interface FaceGeometry {
   eyeDistance: number
   /** Unit vector pointing from the forehead towards the chin. */
   down: Point
+  /** Unit vector along the eye line, from the first eye towards the second. */
+  across: Point
+  /** Middle of the face, halfway between the top of the forehead and the chin. */
+  centre: Point
+  /** Outer eye corners, in the same order as `lowerLids`. */
+  eyeCorners: [Point, Point]
+  /** Edges of the face beside the ears, in the same order as `lowerLids`. */
+  ears: [Point, Point]
   /** Inner edge of the upper lip, from one mouth corner to the other. */
   upperLip: Point[]
   mouthWidth: number
@@ -31,6 +39,8 @@ const LIP_CENTRE_UPPER = 13
 const LIP_CENTRE_LOWER = 14
 const FOREHEAD = 10
 const CHIN = 152
+const EAR_A = 234
+const EAR_B = 454
 
 /**
  * How far the mouth corners sit below the centre of the lips, as a fraction of
@@ -103,10 +113,16 @@ export function faceGeometry(
 
   const first = upperLip[0]
   const last = upperLip[upperLip.length - 1]
+  const forehead = at(FOREHEAD)
+  const chin = at(CHIN)
 
   return {
     eyeDistance,
     down,
+    across: { x: ex / eyeDistance, y: ey / eyeDistance },
+    centre: { x: (forehead.x + chin.x) / 2, y: (forehead.y + chin.y) / 2 },
+    eyeCorners: [eyeA, eyeB],
+    ears: [at(EAR_A), at(EAR_B)],
     upperLip,
     mouthWidth: Math.hypot(last.x - first.x, last.y - first.y),
     lowerLids: [LOWER_LID_A.map(at), LOWER_LID_B.map(at)],

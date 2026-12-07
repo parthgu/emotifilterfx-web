@@ -1,6 +1,7 @@
 # EmotifilterFX (web)
 
-Live camera filters that follow your expression: smile for a rainbow, frown for tears.
+Live camera filters that follow your expression: smile for a rainbow, frown for tears,
+gasp for surprise lines, scowl for steam, wink for sparkles.
 No camera? Use a photo or video file instead.
 
 This is a browser rebuild of [EmotifilterFX](https://github.com/parthgu/EmotifilterFX), a
@@ -36,11 +37,22 @@ The shutter under the picture works on a file too and saves it as shown, not mir
 - **Sad** — how far the mouth corners droop below the centre of the lips, measured in 3D
   from the landmarks so that tilting the head does not count. The tracker's own frown
   score is not used because it stays near zero even for a clear frown.
+- **Surprised** — raised brows together with a dropped jaw. Either one alone does not
+  count, so listening with raised brows or talking does not set it off.
+- **Angry** — the tracker's brow-down score, with pressed lips adding to it. That score
+  also climbs when smiling, so a smile cancels it.
+- **Wink** — one eyelid well down and clearly further down than the other, held for about
+  a quarter of a second so that a blink does not count. The sparkles appear beside
+  whichever eye closed.
+- **Priority** — when two expressions qualify at once the order is wink, surprised, angry,
+  happy, sad, and an earlier one takes over from a later one. A wink usually comes with a
+  smile, so it has to outrank happy.
 - **Filters** — drawn on a canvas each frame and anchored to the landmarks. Scores are
   smoothed, and each filter has separate on and off thresholds so it does not flicker.
 
-The sad thresholds in `src/emotion.ts` were set from a handful of test photos and have not
-been tuned on live faces yet.
+The thresholds in `src/emotion.ts` for every expression except happy were set from test
+photos and have not been tuned on live faces yet. Known misses on those photos: a
+bared-teeth snarl scores as a smile, and shouting with raised brows scores as surprise.
 
 ## Photos and video
 
@@ -60,7 +72,8 @@ because browsers only open the share sheet after a tap. Files are named like
 
 - Press `D` while the camera or a file is showing to see the landmarks and live scores.
 - `?debug=1` opens that view from the start.
-- `?force=happy` or `?force=sad` shows a filter regardless of expression.
+- `?force=` followed by `happy`, `sad`, `surprised`, `angry` or `wink` shows that filter
+  regardless of expression.
 
 ## Layout
 
@@ -69,9 +82,9 @@ because browsers only open the share sheet after a tap. Files are named like
 | `src/main.ts` | Camera, render loop and on-screen readout |
 | `src/media.ts` | Opening a photo or video file, by button or by drag and drop |
 | `src/tracker.ts` | Loads the face tracker |
-| `src/emotion.ts` | Turns scores into happy / sad / neutral |
+| `src/emotion.ts` | Turns scores into an expression, or neutral |
 | `src/geometry.ts` | Landmark anchor points and the mouth-droop measure |
-| `src/filters/` | The rainbow and tear drawings |
+| `src/filters/` | One drawing per expression: rainbow, tears, burst, steam, twinkle |
 | `src/capture.ts`, `src/capture.css` | Photo and video capture, and its controls |
 | `public/models/` | The face tracking model |
 | `scripts/copy-wasm.mjs` | Copies MediaPipe's runtime into `public/wasm` before dev and build |
