@@ -8,25 +8,205 @@
   white-space: nowrap;
 }
 
-/* Too little room for "Reset calibration" next to the wordmark on a phone.
-   The second word stays in the button's accessible name. */
+/* ---------- The calibration step ---------- */
+
+/* A card at the top of the picture, where the status capsule usually sits and
+   in the same dark material, but large enough to read as the thing to do now. */
+.calibration-card {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 14px 14px 14px 16px;
+  border-radius: 26px;
+  background: rgba(28, 28, 30, 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  color: #ffffff;
+  animation: calibration-card-in 500ms var(--ease-out) both;
+}
+
+/* A ring that fills while the resting face is measured, and stays empty
+   while the step waits for one face to be in view. */
+.calibration-dial {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.calibration-dial .track {
+  stroke: rgba(255, 255, 255, 0.26);
+}
+
+.calibration-dial .progress {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.calibration-card:not([data-showing='measuring']) .calibration-dial .progress {
+  display: none;
+}
+
+.calibration-text {
+  min-width: 0;
+}
+
+.calibration-title,
+.calibration-body {
+  margin: 0;
+}
+
+.calibration-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.calibration-body {
+  margin-top: 2px;
+  /* Every message fits in two lines at this width, so the card keeps its size. */
+  max-width: 26ch;
+  text-wrap: balance;
+  font-size: 14px;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Skip, or Cancel when a resting face is already on record. */
+.calibration-leave {
+  flex: none;
+  margin-left: 6px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 980px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background-color 200ms var(--ease);
+}
+
+.calibration-leave:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* White, like the filter picker's: the accent blue is hard to see here. */
+.calibration-leave:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* While the step is up it is the only thing over the picture. The filter
+   picker keeps its choice and comes back afterwards. */
+.frame[data-calibrating] .capsule,
+.frame[data-calibrating] .picker {
+  visibility: hidden;
+}
+
+/* The shutter and the Photo / Video switch wait until there are filters to
+   capture. main.ts makes them inert for the length of the step. */
+#capture {
+  transition: opacity 300ms var(--ease);
+}
+
+#capture[inert] {
+  opacity: 0.32;
+}
+
+/* On a short picture the card is one line, the size of a large capsule: the
+   ring, the title and the way out. The second line stays in the page for
+   screen readers, and the hint under the picture repeats the instruction. */
+.calibration-card[data-compact] {
+  top: 10px;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 980px;
+}
+
+.calibration-card[data-compact] .calibration-dial {
+  width: 20px;
+  height: 20px;
+}
+
+.calibration-card[data-compact] .calibration-title {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.calibration-card[data-compact] .calibration-body {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.calibration-card[data-compact] .calibration-leave {
+  margin-left: 2px;
+  min-height: 32px;
+  padding: 0 13px;
+}
+
+@keyframes calibration-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-8px) scale(0.96);
+  }
+}
+
 @media (max-width: 480px) {
   #calibrate {
     margin-right: 16px;
   }
 
-  #calibrate .wide {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .calibration-card {
+    gap: 12px;
+    padding: 12px 12px 12px 14px;
+    border-radius: 22px;
+  }
+
+  .calibration-title {
+    font-size: 16px;
+  }
+
+  .calibration-body {
+    font-size: 13px;
+  }
+
+  .calibration-leave {
+    margin-left: 0;
+    padding: 0 13px;
   }
 }
 
-/* While calibration is using the status capsule, this mark replaces its dot:
-   a ring that fills while measuring, a tick when done, an empty ring otherwise. */
+@media (prefers-reduced-motion: reduce) {
+  .calibration-card {
+    animation: none;
+  }
+
+  #capture {
+    transition: none;
+  }
+}
+
+/* While the status capsule reports how calibration ended, this mark replaces
+   its dot: a tick when it is done, an empty ring when it was skipped. */
 .calibration-mark {
   display: none;
   flex: none;
@@ -52,13 +232,7 @@
   stroke: rgba(255, 255, 255, 0.3);
 }
 
-.calibration-mark .progress {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-
 .calibration-mark .tick,
-.capsule:not([data-calibration='measuring']) .calibration-mark .progress,
 .capsule[data-calibration='done'] .calibration-mark .track {
   display: none;
 }

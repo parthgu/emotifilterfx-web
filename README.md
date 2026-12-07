@@ -57,32 +57,46 @@ bared-teeth snarl scores as a smile, and shouting with raised brows scores as su
 ## Calibration
 
 Resting faces differ. Some mouths turn down at rest, some brows sit low, and the tracker
-scores a faint habitual smile as a clear one. **Calibrate**, in the top bar while the
-camera is on, records your resting face so that expressions are judged against it.
+scores a faint habitual smile as a clear one. Judged by fixed thresholds, a relaxed face
+can read as sad, so the camera starts by measuring yours and judges expressions against it.
 
-- Press it, relax your face and hold still. After half a second to settle, every
-  expression measurement is averaged for two seconds. The label over the picture fills a
-  ring while it measures and says **Calibrated** when it is done. **Cancel** stops it, and
-  it stops by itself if no face is in view; either way nothing changes.
-- From then on each measurement is its change from that resting value, so the resting
-  face reads Neutral. A score is rescaled so that rest reads 0 and the top still reads 1;
-  mouth droop has its resting value taken off. The rules, priorities, smoothing and
-  thresholds are the same ones as without a baseline.
+- The first time the camera opens, a card over the picture asks you to relax your face and
+  look at the camera. After half a second to settle, every expression measurement is
+  averaged for two seconds while a ring on the card fills. Then the label over the picture
+  says **Calibrated** and the filters start.
+- Until it is done no expression is read and no filter is drawn, a filter chosen by hand
+  included. The filter picker is hidden, and the shutter and the Photo / Video switch are
+  dimmed and do nothing.
+- It measures one face. With nobody in view it waits and says it is looking for a face.
+  With two faces in view it waits and asks for one at a time. If the face leaves partway,
+  what was measured is thrown away and measuring starts again when the face is back.
+- **Skip** on the card goes on without a resting face. Expressions are then judged by the
+  fixed thresholds, the label says **Not calibrated**, **Calibrate** stays in the top bar,
+  and if tears switch on the hint under the picture points there. Skipping lasts until the
+  page is reloaded.
+- Turning the camera off, or opening a file, partway through saves nothing. The step
+  starts again the next time the camera opens.
+- With a resting face stored, each measurement is its change from that resting value, so
+  the resting face reads Neutral. A score is rescaled so that rest reads 0 and the top
+  still reads 1; mouth droop has its resting value taken off. The rules, priorities,
+  smoothing and thresholds are the same ones as without a baseline.
 - Sad is the one rule that gets more sensitive. With the resting droop known, tears switch
   on at a droop of about 0.018 of the mouth's width beyond rest, against 0.032 in all
   without a baseline. These two numbers have not been tuned on live faces either.
 - Hold a relaxed face, not a pleasant one. Whatever is held becomes Neutral, so
   calibrating on a slight smile can make a relaxed face read as sad afterwards.
 - The baseline is kept in this browser (`localStorage`, key `emotifilterfx.baseline`), so
-  it is still there on the next visit. It is not sent anywhere. Where the browser blocks
-  storage it lasts until the page is closed.
-- **Reset calibration** forgets it and goes back to the fixed thresholds. On a narrow
-  screen the button reads **Reset**.
+  on later visits the camera opens straight to the filters. It is not sent anywhere. Where
+  the browser blocks storage it lasts until the page is closed, and the step comes back on
+  the next visit.
+- **Recalibrate**, in the top bar while the camera is on, runs the step again. The stored
+  resting face is replaced when the new one is measured; **Cancel** keeps the old one. A
+  video being recorded ends, and is saved, when the step opens.
 - There is one baseline per browser, and it is applied to every face in the picture. A
   second person in view, or the next person to use the browser, is judged against the
-  first person's resting face until someone calibrates again.
-- It is for the live camera only. The action is hidden for a photo or video file, and a
-  stored baseline is not applied to files.
+  first person's resting face until someone recalibrates.
+- It is for the live camera only. There is no step and no action for a photo or video
+  file, and a stored baseline is not applied to files.
 
 ## Choosing a filter
 
@@ -132,7 +146,7 @@ because browsers only open the share sheet after a tap. Files are named like
 | `src/tracker.ts` | Loads the face tracker |
 | `src/emotion.ts` | Turns scores into an expression, or neutral |
 | `src/calibration.ts` | The resting-face baseline: measuring, applying and storing it |
-| `src/calibration-ui.ts`, `src/calibration.css` | The Calibrate action and its progress display |
+| `src/calibration-ui.ts`, `src/calibration.css` | The calibration step shown when the camera opens, and the Recalibrate action |
 | `src/geometry.ts` | Landmark anchor points and the mouth-droop measure |
 | `src/filters/` | One drawing per expression: rainbow, tears, burst, steam, twinkle |
 | `src/picker.ts`, `src/picker.css` | The filter picker and its expression levels |
