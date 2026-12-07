@@ -1,13 +1,8 @@
 import type { FaceGeometry } from '../geometry.ts'
+import { drawSparkle, hash } from './shared.ts'
 
 const STRIPES = ['#ff3b3b', '#ff9a1f', '#ffe433', '#3ddc5a', '#27c4f5', '#3d6bff', '#9b4dff']
 const SPARKLES = 9
-
-/** Stable pseudo-random number in [0, 1) for a given seed. */
-function hash(seed: number): number {
-  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453
-  return x - Math.floor(x)
-}
 
 /**
  * Draws a rainbow pouring out of the mouth and down the frame.
@@ -90,16 +85,4 @@ export function drawRainbow(
   }
 
   ctx.restore()
-}
-
-/** A four-pointed star centred on (x, y). */
-function drawSparkle(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
-  const waist = size * 0.22
-  ctx.beginPath()
-  ctx.moveTo(x, y - size)
-  ctx.quadraticCurveTo(x + waist, y - waist, x + size, y)
-  ctx.quadraticCurveTo(x + waist, y + waist, x, y + size)
-  ctx.quadraticCurveTo(x - waist, y + waist, x - size, y)
-  ctx.quadraticCurveTo(x - waist, y - waist, x, y - size)
-  ctx.fill()
 }

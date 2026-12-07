@@ -1,10 +1,9 @@
 import './style.css'
 import { setupCapture } from './capture.ts'
 import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision'
-import { EmotionTracker, readScores } from './emotion.ts'
+import { EmotionTracker, isExpression, readScores } from './emotion.ts'
 import type { Emotion, ExpressionScores } from './emotion.ts'
-import { drawRainbow } from './filters/rainbow.ts'
-import { drawTears } from './filters/tears.ts'
+import { drawFilters } from './filters/index.ts'
 import { faceGeometry } from './geometry.ts'
 import { MediaFileError, onFileChosen, openMedia } from './media.ts'
 import type { FrameSource } from './media.ts'
@@ -25,12 +24,11 @@ const debugPanel = document.querySelector<HTMLElement>('#debug-panel')!
 const capture = setupCapture(canvas)
 
 // URL options for development: ?debug=1 opens the debug view (the D key
-// toggles it), and ?force=happy or ?force=sad shows a filter regardless of
-// expression.
+// toggles it), and ?force= with an expression name (happy, sad, surprised,
+// angry or wink) shows that filter regardless of expression.
 const params = new URLSearchParams(location.search)
 const forceParam = params.get('force')
-const forced: Emotion | null =
-  forceParam === 'happy' || forceParam === 'sad' ? forceParam : null
+const forced: Emotion | null = isExpression(forceParam) ? forceParam : null
 let debug = params.get('debug') === '1'
 
 // Start downloading the tracker straight away so it is usually ready by the
@@ -232,8 +230,7 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
       emotions[i].update(scores, dt, forced)
 
       const geometry = faceGeometry(landmarks, width, height)
-      drawRainbow(ctx, geometry, emotions[i].happyLevel, seconds, height)
-      drawTears(ctx, geometry, emotions[i].sadLevel, seconds)
+      drawFilters(ctx, geometry, emotions[i], seconds, height)
 
       if (debug) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.75)'
@@ -255,9 +252,12 @@ type Readout = Emotion | 'none'
 /** Status label over the video, and the line of guidance under it. */
 const READOUT: Record<Readout, { label: string; hint: string }> = {
   none: { label: 'No face', hint: 'Move into frame so the camera can see you.' },
-  neutral: { label: 'Neutral', hint: 'Try a big smile, or your best frown.' },
+  neutral: { label: 'Neutral', hint: 'Try a smile, a frown, a gasp, a scowl or a wink.' },
   happy: { label: 'Happy', hint: 'Rainbow on. Keep smiling.' },
   sad: { label: 'Sad', hint: 'Tears on. Smile to stop them.' },
+  surprised: { label: 'Surprised', hint: 'Pop. Close your mouth to settle down.' },
+  angry: { label: 'Angry', hint: 'Steam on. Relax your brow to cool off.' },
+  wink: { label: 'Wink', hint: 'Sparkles on. Wink again for more.' },
 }
 
 let shownReadout: Readout | null = null
@@ -279,8 +279,17 @@ function showDebug(primary: EmotionTracker | null, scores: ExpressionScores | nu
           ['inner brow', scores.browInnerUp],
           ['lip push', scores.lowerLipPush],
           ['jaw open', scores.jawOpen],
-          ['→ happy', primary.happy],
-          ['→ sad', primary.sad],
+          ['outer brow', scores.browOuterUp],
+          ['eye wide', scores.eyeWide],
+          ['brow down', scores.browDown],
+          ['lip press', scores.mouthPress],
+          ['blink left', scores.eyeBlinkLeft],
+          ['blink right', scores.eyeBlinkRight],
+          ['→ happy', primary.scores.happy],
+          ['→ sad', primary.scores.sad],
+          ['→ surprised', primary.scores.surprised],
+          ['→ angry', primary.scores.angry],
+          ['→ wink', primary.scores.wink],
         ]
       : []
   debugPanel.innerHTML = rows
