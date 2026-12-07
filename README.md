@@ -114,6 +114,30 @@ downloaded. A video that reaches the 15 second limit shows a **Share video** but
 because browsers only open the share sheet after a tap. Files are named like
 `emotifilterfx-2026-12-07-153012.png`. Nothing is uploaded.
 
+## The liquid background
+
+Behind the opening screen there is a slow liquid that the pointer stirs. Move the mouse, or
+drag a finger, and it drags the liquid along and leaves colour in it; the colour swirls,
+thins out and is gone in a few seconds. Left alone it keeps moving quietly.
+
+- The colours are the five expression colours from `src/style.css`, taken in turn and
+  deepened so they hold up on the dark page.
+- It never gets bright behind text. Beside the headline, the buttons, the footnote and the
+  wordmark the liquid is held dim enough that the grey and blue text keep a contrast of at
+  least 4.5:1 against it; away from text it may glow more. The text is found by measuring
+  the page, so changing the words needs no change here.
+- On the light colour scheme it is a pale stain on the page instead of a glow, and stops
+  short of the text altogether.
+- It stops while the camera or a file is showing and while the tab is in the background,
+  and it is drawn at no more than 1.5 device pixels per CSS pixel and 60 times a second.
+- With **reduced motion** switched on in the system settings it is a single still picture
+  that does not react to the pointer.
+- It needs WebGL 2 on a real graphics card. Without that the page is plain, as it was
+  before the background existed.
+
+Everything is in `src/fluid.ts`; the numbers at the top of the file set how fast it fades,
+how much it curls and how bright it may get.
+
 ## Development options
 
 - Press `D` while the camera or a file is showing to see the landmarks and live scores.
@@ -129,6 +153,7 @@ because browsers only open the share sheet after a tap. Files are named like
 | --- | --- |
 | `src/main.ts` | Camera, render loop and on-screen readout |
 | `src/media.ts` | Opening a photo or video file, by button or by drag and drop |
+| `src/fluid.ts`, `src/fluid.css` | The liquid background behind the opening screen |
 | `src/tracker.ts` | Loads the face tracker |
 | `src/emotion.ts` | Turns scores into an expression, or neutral |
 | `src/calibration.ts` | The resting-face baseline: measuring, applying and storing it |

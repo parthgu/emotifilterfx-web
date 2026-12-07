@@ -1,0 +1,38 @@
+/* The liquid background behind the opening screen (fluid.ts). The canvas is
+   only added to the page once the simulation is running, so without WebGL
+   none of this applies. */
+
+.fluid {
+  position: fixed;
+  inset: 0;
+  /* Behind everything on the page, in front of the page colour. */
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  /* Leaving: fade, then drop out of the picture altogether. */
+  transition:
+    opacity 400ms var(--ease),
+    visibility 0s 400ms;
+}
+
+.fluid.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1400ms var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fluid,
+  .fluid.is-on {
+    transition: none;
+  }
+}
+
+@media print {
+  .fluid {
+    display: none;
+  }
+}
