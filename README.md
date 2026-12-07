@@ -60,17 +60,20 @@ Resting faces differ. Some mouths turn down at rest, some brows sit low, and the
 scores a faint habitual smile as a clear one. Judged by fixed thresholds, a relaxed face
 can read as sad, so the camera starts by measuring yours and judges expressions against it.
 
-- The first time the camera opens, a card over the picture asks you to relax your face and
-  look at the camera. After half a second to settle, every expression measurement is
-  averaged for two seconds while a ring on the card fills. Then the label over the picture
-  says **Calibrated** and the filters start.
+- The first time the camera opens, a popup in the middle of the picture says what
+  calibration is for and waits. Nothing is measured until **Start calibration** is pressed;
+  **Skip for now** goes on without it.
+- Then a card at the top of the picture asks you to relax your face and look at the camera.
+  After half a second to settle, every expression measurement is averaged for two seconds
+  while a ring on the card fills. Then the label over the picture says **Calibrated** and
+  the filters start.
 - Until it is done no expression is read and no filter is drawn, a filter chosen by hand
   included. The filter picker is hidden, and the shutter and the Photo / Video switch are
   dimmed and do nothing.
 - It measures one face. With nobody in view it waits and says it is looking for a face.
   With two faces in view it waits and asks for one at a time. If the face leaves partway,
   what was measured is thrown away and measuring starts again when the face is back.
-- **Skip** on the card goes on without a resting face. Expressions are then judged by the
+- **Skip**, on the popup or the card, goes on without a resting face. Expressions are then judged by the
   fixed thresholds, the label says **Not calibrated**, **Calibrate** stays in the top bar,
   and if tears switch on the hint under the picture points there. Skipping lasts until the
   page is reloaded.
@@ -89,9 +92,10 @@ can read as sad, so the camera starts by measuring yours and judges expressions 
   on later visits the camera opens straight to the filters. It is not sent anywhere. Where
   the browser blocks storage it lasts until the page is closed, and the step comes back on
   the next visit.
-- **Recalibrate**, in the top bar while the camera is on, runs the step again. The stored
-  resting face is replaced when the new one is measured; **Cancel** keeps the old one. A
-  video being recorded ends, and is saved, when the step opens.
+- **Recalibrate**, in the top bar while the camera is on, measures again straight away,
+  without the popup. The stored resting face is replaced when the new one is measured;
+  **Cancel** keeps the old one. A video being recorded ends, and is saved, when the step
+  opens.
 - There is one baseline per browser, and it is applied to every face in the picture. A
   second person in view, or the next person to use the browser, is judged against the
   first person's resting face until someone recalibrates.

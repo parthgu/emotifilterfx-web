@@ -13,8 +13,8 @@ export interface Calibration {
   readonly active: boolean
   /**
    * Tells calibration whether the live camera is showing. Turning it on
-   * without a resting face on record opens the calibration step. It does
-   * nothing for files.
+   * without a resting face on record opens the calibration step, starting
+   * with its introduction. It does nothing for files.
    */
   setLive(live: boolean): void
   /** The measurements as the expression rules should see them. */
@@ -32,6 +32,8 @@ export interface Calibration {
 type Showing = 'measuring' | 'no-face' | 'lost' | 'crowd'
 
 interface Step {
+  /** True while the introduction is up and measuring has not been asked for yet. */
+  intro: boolean
   sampler: BaselineSampler
   showing: Showing
   /** Seconds since exactly one face was last in view. */
@@ -59,11 +61,12 @@ const WORDING: Record<Showing, { title: string; body: string }> = {
 
 // Under the picture, where it also explains the dimmed shutter. On a small
 // picture the card shows only its title, so the instruction is repeated here.
+const INTRO_HINT = 'Calibration comes first. Filters and the shutter switch on when it is done.'
 const STEP_HINT =
   'Hold a relaxed face for a couple of seconds. Filters and the shutter switch on when it is measured.'
 
 // Below this height the card would cover too much of the picture, the face
-// included, so it shrinks to a single line.
+// included, so it shrinks to a single line and the introduction tightens up.
 const COMPACT_BELOW_PX = 300
 
 // The tracker can lose a face, or see a second one, for a frame or two
@@ -90,8 +93,10 @@ function html<K extends keyof HTMLElementTagNameMap>(
 /**
  * The calibration step: a card over the picture that asks for a relaxed face
  * and measures it. It opens by itself when the camera starts without a
- * resting face on record, and from the action in the navigation bar. Its
- * outcome is shown in the status capsule and the hint line.
+ * resting face on record, behind an introduction that says what is about to
+ * happen and waits to be told to start. The action in the navigation bar
+ * opens it without the introduction. Its outcome is shown in the status
+ * capsule and the hint line.
  *
  * `onActiveChange` is called whenever the step opens or closes.
  */
@@ -115,6 +120,7 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
   // capsule it sits beside the canvas, so it never appears in a photo or video.
   const card = html('div', 'calibration-card')
   card.hidden = true
+  card.tabIndex = -1
   const dial = svg('svg', { class: 'calibration-dial', viewBox: '0 0 30 30', 'aria-hidden': 'true' })
   const ring = svg('circle', {
     class: 'progress',
@@ -133,9 +139,38 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
   const leave = html('button', 'calibration-leave')
   leave.type = 'button'
   card.append(dial, text, leave)
-  frame.append(card)
+
+  // The introduction: a panel in the middle of the picture, shown before the
+  // card the first time. Measuring waits for its button, so nobody is
+  // measured while still settling in front of the camera.
+  const intro = html('div', 'calibration-intro')
+  intro.hidden = true
+  const panel = html('div', 'calibration-intro-panel')
+  panel.setAttribute('role', 'dialog')
+  panel.setAttribute('aria-labelledby', 'calibration-intro-title')
+  panel.setAttribute('aria-describedby', 'calibration-intro-body')
+  const introTitle = html('h2', 'calibration-intro-title')
+  introTitle.id = 'calibration-intro-title'
+  introTitle.textContent = 'First, a quick calibration'
+  const introBody = html('p', 'calibration-intro-body')
+  introBody.id = 'calibration-intro-body'
+  introBody.textContent =
+    'Resting faces differ, and a relaxed one can be mistaken for a sad one. ' +
+    'Hold a neutral face for two seconds and your expressions are judged against it.'
+  const begin = html('button', 'calibration-begin')
+  begin.type = 'button'
+  begin.textContent = 'Start calibration'
+  const decline = html('button', 'calibration-decline')
+  decline.type = 'button'
+  decline.textContent = 'Skip for now'
+  panel.append(introTitle, introBody, begin, decline)
+  intro.append(panel)
+
+  frame.append(card, intro)
   new ResizeObserver(() => {
-    card.toggleAttribute('data-compact', frame.clientHeight < COMPACT_BELOW_PX)
+    const compact = frame.clientHeight < COMPACT_BELOW_PX
+    card.toggleAttribute('data-compact', compact)
+    intro.toggleAttribute('data-compact', compact)
   }).observe(frame)
 
   let stored = loadBaseline()
@@ -173,14 +208,30 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
     noticeSeconds = 0
   }
 
-  function open(): void {
-    release()
-    step = { sampler: new BaselineSampler(), showing: 'measuring', awaySeconds: 0 }
-    // Without a resting face there is nothing to go back to, only on to.
-    leave.textContent = stored ? 'Cancel' : 'Skip'
+  /** Brings up the card and measures from the beginning. */
+  function measure(): void {
+    if (!step) return
+    step.intro = false
+    step.sampler = new BaselineSampler()
+    step.awaySeconds = 0
     show('measuring')
     hint.textContent = STEP_HINT
+    intro.hidden = true
     card.hidden = false
+  }
+
+  function open(withIntro: boolean): void {
+    release()
+    step = { intro: withIntro, sampler: new BaselineSampler(), showing: 'measuring', awaySeconds: 0 }
+    // Without a resting face there is nothing to go back to, only on to.
+    leave.textContent = stored ? 'Cancel' : 'Skip'
+    if (withIntro) {
+      hint.textContent = INTRO_HINT
+      card.hidden = true
+      intro.hidden = false
+    } else {
+      measure()
+    }
     frame.dataset.calibrating = ''
     showAction()
     onActiveChange(true)
@@ -188,14 +239,30 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
 
   function close(): void {
     if (!step) return
-    // Hiding the card would drop keyboard focus if its button had it.
-    const hadFocus = document.activeElement === leave
+    // Hiding the step would drop keyboard focus if something in it had it.
+    const hadFocus = card.contains(document.activeElement) || intro.contains(document.activeElement)
     step = null
     card.hidden = true
+    intro.hidden = true
     delete frame.dataset.calibrating
     showAction()
     if (hadFocus && !button.hidden) button.focus({ preventScroll: true })
     onActiveChange(false)
+  }
+
+  /** Skip or Cancel: ends the step without measuring anything. */
+  function leaveStep(): void {
+    if (!step) return
+    close()
+    // Cancelling a second go keeps the resting face already on record.
+    if (stored) return
+    skipped = true
+    say(
+      'skipped',
+      'Not calibrated',
+      'Skipped. A relaxed face can be read as an expression until you press Calibrate.',
+      4,
+    )
   }
 
   function finish(rest: Baseline): void {
@@ -211,26 +278,24 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
     )
   }
 
+  // Pressing the action is already a request to start, so no introduction.
   button.addEventListener('click', () => {
     if (!live || step) return
-    open()
+    open(false)
     // The action hides while the step is up; its way out takes the focus.
     leave.focus({ preventScroll: true })
   })
 
-  leave.addEventListener('click', () => {
-    if (!step) return
-    close()
-    // Cancelling a second go keeps the resting face already on record.
-    if (stored) return
-    skipped = true
-    say(
-      'skipped',
-      'Not calibrated',
-      'Skipped. A relaxed face can be read as an expression until you press Calibrate.',
-      4,
-    )
+  begin.addEventListener('click', () => {
+    if (!step?.intro) return
+    measure()
+    // Focus goes to the card itself, not to Skip: a second press of the key
+    // that started calibration should not end it.
+    card.focus({ preventScroll: true })
   })
+
+  leave.addEventListener('click', leaveStep)
+  decline.addEventListener('click', leaveStep)
 
   showAction()
 
@@ -247,7 +312,11 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
       live = value
       close()
       release()
-      if (live && !stored && !skipped) open()
+      if (live && !stored && !skipped) {
+        open(true)
+        // The button that turned the camera on is gone; this is the next one.
+        begin.focus({ preventScroll: true })
+      }
       showAction()
     },
 
@@ -260,7 +329,10 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
 
       if (step) {
         // The caller writes the hint when the picture first shows.
-        if (hint.textContent !== STEP_HINT) hint.textContent = STEP_HINT
+        const guidance = step.intro ? INTRO_HINT : STEP_HINT
+        if (hint.textContent !== guidance) hint.textContent = guidance
+        // Nothing is measured until the introduction's button is pressed.
+        if (step.intro) return true
 
         if (scores && faceCount === 1) {
           step.awaySeconds = 0
