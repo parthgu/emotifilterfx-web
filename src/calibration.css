@@ -141,9 +141,8 @@
   overflow-y: auto;
   padding: 24px 22px 12px;
   border-radius: 26px;
-  background: rgba(28, 28, 30, 0.78);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
+  /* Solid, unlike the capsule and the card: it is read, not looked through. */
+  background: #1c1c1e;
   color: #ffffff;
   text-align: center;
   animation: calibration-panel-in 500ms var(--ease-out) both;
