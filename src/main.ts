@@ -255,7 +255,7 @@ const READOUT: Record<Readout, { label: string; hint: string }> = {
   neutral: { label: 'Neutral', hint: 'Try a smile, a frown, a gasp, a scowl or a wink.' },
   happy: { label: 'Happy', hint: 'Rainbow on. Keep smiling.' },
   sad: { label: 'Sad', hint: 'Tears on. Smile to stop them.' },
-  surprised: { label: 'Surprised', hint: 'Pop. Close your mouth to settle down.' },
+  surprised: { label: 'Surprised', hint: 'Surprise lines on. Relax your face to clear them.' },
   angry: { label: 'Angry', hint: 'Steam on. Relax your brow to cool off.' },
   wink: { label: 'Wink', hint: 'Sparkles on. Wink again for more.' },
 }
