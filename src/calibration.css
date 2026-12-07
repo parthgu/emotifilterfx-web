@@ -1,20 +1,11 @@
 /* ---------- Calibration ---------- */
 
-/* The action sits in the navigation bar, beside "Turn off camera". The auto
-   margin takes up the free space, so the two stay together on the right. */
-#calibrate {
-  margin-left: auto;
-  margin-right: 22px;
-  white-space: nowrap;
-}
+/* The action sits in the navigation bar, beside "Turn off camera"; style.css
+   lays the bar out. */
 
 /* Too little room for "Reset calibration" next to the wordmark on a phone.
    The second word stays in the button's accessible name. */
 @media (max-width: 480px) {
-  #calibrate {
-    margin-right: 16px;
-  }
-
   #calibrate .wide {
     position: absolute;
     width: 1px;
