@@ -1,4 +1,6 @@
 import './style.css'
+import { setupCalibration } from './calibration-ui.ts'
+import type { Baseline } from './calibration.ts'
 import { setupCapture } from './capture.ts'
 import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision'
 import { EmotionTracker, readScores } from './emotion.ts'
@@ -24,6 +26,7 @@ const capsuleLabel = document.querySelector<HTMLElement>('#capsule-label')!
 const hint = document.querySelector<HTMLElement>('#hint')!
 const debugPanel = document.querySelector<HTMLElement>('#debug-panel')!
 const capture = setupCapture(canvas)
+const calibration = setupCalibration()
 
 // URL options for development: ?debug=1 opens the debug view (the D key
 // toggles it), and ?force= with an expression name (happy, sad, surprised,
@@ -159,6 +162,7 @@ async function show(next: FrameSource): Promise<void> {
   stage.hidden = false
   stopButton.textContent = next.kind === 'camera' ? 'Turn off camera' : 'Close'
   stopButton.hidden = false
+  calibration.setLive(next.kind === 'camera')
   document.body.dataset.mode = 'camera'
   debugPanel.hidden = !debug
   showReadout('none')
@@ -169,6 +173,7 @@ async function show(next: FrameSource): Promise<void> {
 
 function stop(): void {
   capture.stop()
+  calibration.setLive(false)
   running = false
   source?.release()
   source = null
@@ -228,7 +233,7 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
       }
       const scores = readScores(blendshapes, landmarks, width, height)
       if (i === 0) firstScores = scores
-      emotions[i].update(scores, dt, picker.forced())
+      emotions[i].update(calibration.adjust(scores), dt, picker.forced())
 
       const geometry = faceGeometry(landmarks, width, height)
       drawFilters(ctx, geometry, emotions[i], seconds, height)
@@ -242,9 +247,12 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
       }
     }
 
-    showReadout(faces.length > 0 ? emotions[0].emotion : 'none')
+    // Calibration borrows the capsule and the hint while it measures and
+    // reports; clearing `shownReadout` has them rewritten when it is done.
+    if (calibration.frame(firstScores, dt)) shownReadout = null
+    else showReadout(faces.length > 0 ? emotions[0].emotion : 'none')
     picker.showLevels(faces.length > 0 ? emotions[0] : null)
-    if (debug) showDebug(faces.length > 0 ? emotions[0] : null, firstScores)
+    if (debug) showDebug(faces.length > 0 ? emotions[0] : null, firstScores, calibration.baseline)
   }
   requestAnimationFrame(frame)
 }
@@ -282,21 +290,29 @@ function showReadout(readout: Readout): void {
   hint.textContent = chosen?.hint ?? source?.hints?.[readout] ?? READOUT[readout].hint
 }
 
-function showDebug(primary: EmotionTracker | null, scores: ExpressionScores | null): void {
-  const rows: [string, number][] =
+/**
+ * Lists the raw measurements and the smoothed expression scores. With a
+ * calibration baseline in use, `rest` adds each measurement's resting value.
+ */
+function showDebug(
+  primary: EmotionTracker | null,
+  scores: ExpressionScores | null,
+  rest: Baseline | null,
+): void {
+  const rows: [string, number, number?][] =
     primary && scores
       ? [
-          ['smile', scores.smile],
-          ['droop ×10', scores.mouthDroop * 10],
-          ['inner brow', scores.browInnerUp],
-          ['lip push', scores.lowerLipPush],
-          ['jaw open', scores.jawOpen],
-          ['outer brow', scores.browOuterUp],
-          ['eye wide', scores.eyeWide],
-          ['brow down', scores.browDown],
-          ['lip press', scores.mouthPress],
-          ['blink left', scores.eyeBlinkLeft],
-          ['blink right', scores.eyeBlinkRight],
+          ['smile', scores.smile, rest?.smile],
+          ['droop ×10', scores.mouthDroop * 10, rest ? rest.mouthDroop * 10 : undefined],
+          ['inner brow', scores.browInnerUp, rest?.browInnerUp],
+          ['lip push', scores.lowerLipPush, rest?.lowerLipPush],
+          ['jaw open', scores.jawOpen, rest?.jawOpen],
+          ['outer brow', scores.browOuterUp, rest?.browOuterUp],
+          ['eye wide', scores.eyeWide, rest?.eyeWide],
+          ['brow down', scores.browDown, rest?.browDown],
+          ['lip press', scores.mouthPress, rest?.mouthPress],
+          ['blink left', scores.eyeBlinkLeft, rest?.eyeBlinkLeft],
+          ['blink right', scores.eyeBlinkRight, rest?.eyeBlinkRight],
           ['→ happy', primary.scores.happy],
           ['→ sad', primary.scores.sad],
           ['→ surprised', primary.scores.surprised],
@@ -305,9 +321,10 @@ function showDebug(primary: EmotionTracker | null, scores: ExpressionScores | nu
         ]
       : []
   debugPanel.innerHTML = rows
-    .map(([name, value]) => {
+    .map(([name, value, resting]) => {
       const fill = Math.round(Math.min(1, Math.max(0, value)) * 100)
-      return `<div><dt>${name}</dt><dd><span class="bar"><i style="width:${fill}%"></i></span><span class="value">${value.toFixed(2)}</span></dd></div>`
+      const restCell = resting === undefined ? '' : `<span class="rest">${resting.toFixed(2)}</span>`
+      return `<div><dt>${name}</dt><dd><span class="bar"><i style="width:${fill}%"></i></span><span class="value">${value.toFixed(2)}</span>${restCell}</dd></div>`
     })
     .join('')
 }

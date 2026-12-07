@@ -33,6 +33,11 @@ export interface ExpressionScores {
   mouthPress: number
   /** Mouth-corner droop; see `mouthDroop`. Roughly -0.1 (smile) to 0.08 (frown). */
   mouthDroop: number
+  /**
+   * Set when the values are changes from the person's own resting face rather
+   * than raw measurements; see `fromRest` in calibration.ts.
+   */
+  fromRest?: true
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
@@ -77,10 +82,17 @@ const BROW_DOWN_START = 0.3
 const BROW_DOWN_FULL = 0.65
 
 // Mouth droop at which a face starts to count as sad, and the extra droop
-// that takes the score from 0 to 1. Set from a handful of test photos; a
-// per-person calibration step would replace these.
+// that takes the score from 0 to 1. Set from a handful of test photos. The
+// start has to sit above most people's resting droop, which costs sensitivity.
 const DROOP_START = 0.012
 const DROOP_RANGE = 0.045
+
+// The same two numbers for droop measured from a person's own resting face.
+// Their resting droop is already taken off, so the start only has to clear
+// the tracker's jitter, and less droop is needed to count as sad: 0.018 over
+// rest switches tears on, against 0.032 in all without a baseline.
+const DROOP_START_FROM_REST = 0.004
+const DROOP_RANGE_FROM_REST = 0.03
 
 /**
  * How sad the expression looks, 0 to 1.
@@ -92,7 +104,9 @@ const DROOP_RANGE = 0.045
  * brows, which turn a downturned mouth into a scowl.
  */
 export function sadScore(s: ExpressionScores): number {
-  const droop = clamp01((s.mouthDroop - DROOP_START) / DROOP_RANGE)
+  const droop = s.fromRest
+    ? ramp(s.mouthDroop, DROOP_START_FROM_REST, DROOP_START_FROM_REST + DROOP_RANGE_FROM_REST)
+    : clamp01((s.mouthDroop - DROOP_START) / DROOP_RANGE)
   const signs = droop + 0.35 * s.browInnerUp + 0.3 * s.lowerLipPush
   const against = 1.5 * s.smile + 0.5 * s.jawOpen + ramp(s.browDown, BROW_DOWN_START, BROW_DOWN_FULL)
   return clamp01(signs - against)
