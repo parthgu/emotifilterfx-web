@@ -1,12 +1,14 @@
 import './style.css'
 import { setupCapture } from './capture.ts'
 import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision'
-import { EmotionTracker, isExpression, readScores } from './emotion.ts'
+import { EmotionTracker, readScores } from './emotion.ts'
 import type { Emotion, ExpressionScores } from './emotion.ts'
 import { drawFilters } from './filters/index.ts'
 import { faceGeometry } from './geometry.ts'
 import { MediaFileError, onFileChosen, openMedia } from './media.ts'
 import type { FrameSource } from './media.ts'
+import { setupPicker } from './picker.ts'
+import type { Choice } from './picker.ts'
 import { createTracker, MAX_FACES } from './tracker.ts'
 
 const video = document.querySelector<HTMLVideoElement>('#camera')!
@@ -25,10 +27,9 @@ const capture = setupCapture(canvas)
 
 // URL options for development: ?debug=1 opens the debug view (the D key
 // toggles it), and ?force= with an expression name (happy, sad, surprised,
-// angry or wink) shows that filter regardless of expression.
+// angry or wink) or "off" starts with that item chosen in the filter picker.
 const params = new URLSearchParams(location.search)
-const forceParam = params.get('force')
-const forced: Emotion | null = isExpression(forceParam) ? forceParam : null
+const picker = setupPicker(canvas, params.get('force'))
 let debug = params.get('debug') === '1'
 
 // Start downloading the tracker straight away so it is usually ready by the
@@ -227,7 +228,7 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
       }
       const scores = readScores(blendshapes, landmarks, width, height)
       if (i === 0) firstScores = scores
-      emotions[i].update(scores, dt, forced)
+      emotions[i].update(scores, dt, picker.forced())
 
       const geometry = faceGeometry(landmarks, width, height)
       drawFilters(ctx, geometry, emotions[i], seconds, height)
@@ -242,6 +243,7 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
     }
 
     showReadout(faces.length > 0 ? emotions[0].emotion : 'none')
+    picker.showLevels(faces.length > 0 ? emotions[0] : null)
     if (debug) showDebug(faces.length > 0 ? emotions[0] : null, firstScores)
   }
   requestAnimationFrame(frame)
@@ -261,13 +263,23 @@ const READOUT: Record<Readout, { label: string; hint: string }> = {
 }
 
 let shownReadout: Readout | null = null
+let shownChoice: Choice | null = null
 
 function showReadout(readout: Readout): void {
-  if (readout === shownReadout && document.body.dataset.emotion === readout) return
+  if (
+    readout === shownReadout &&
+    picker.choice === shownChoice &&
+    document.body.dataset.emotion === readout
+  ) {
+    return
+  }
   shownReadout = readout
+  shownChoice = picker.choice
   document.body.dataset.emotion = readout
-  capsuleLabel.textContent = READOUT[readout].label
-  hint.textContent = source?.hints?.[readout] ?? READOUT[readout].hint
+  // A filter chosen by hand has its own wording; in Auto it reads as before.
+  const chosen = picker.readout(readout)
+  capsuleLabel.textContent = chosen?.label ?? READOUT[readout].label
+  hint.textContent = chosen?.hint ?? source?.hints?.[readout] ?? READOUT[readout].hint
 }
 
 function showDebug(primary: EmotionTracker | null, scores: ExpressionScores | null): void {

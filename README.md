@@ -1,7 +1,7 @@
 # EmotifilterFX (web)
 
 Live camera filters that follow your expression: smile for a rainbow, frown for tears,
-gasp for surprise lines, scowl for steam, wink for sparkles.
+gasp for surprise lines, scowl for steam, wink for sparkles. Or pick a filter yourself.
 No camera? Use a photo or video file instead.
 
 This is a browser rebuild of [EmotifilterFX](https://github.com/parthgu/EmotifilterFX), a
@@ -54,6 +54,22 @@ The thresholds in `src/emotion.ts` for every expression except happy were set fr
 photos and have not been tuned on live faces yet. Known misses on those photos: a
 bared-teeth snarl scores as a smile, and shouting with raised brows scores as surprise.
 
+## Choosing a filter
+
+A strip along the bottom of the picture lists **Auto**, the five filters and **Off**.
+
+- **Auto** is the default: the filter follows the expression.
+- A filter chosen by hand stays on every face whatever the expression. **Off** shows none.
+- Under each filter's name is a small level showing how strongly its expression is being
+  read on the first face, so the app can be seen reacting before a filter switches on. In
+  Auto, the level of the filter that is on takes the colour of the status dot. The levels
+  keep moving while a filter is chosen by hand.
+- The choice lasts until the page is reloaded, and carries over between the camera and files.
+
+It works with the keyboard like any group of radio buttons: Tab to reach it, arrow keys to
+change it. On a narrow picture the strip scrolls sideways. It is drawn over the picture,
+not on it, so it never appears in a saved photo or video.
+
 ## Photos and video
 
 Under the picture there is a shutter button and a Photo / Video switch. Both save what the
@@ -72,8 +88,8 @@ because browsers only open the share sheet after a tap. Files are named like
 
 - Press `D` while the camera or a file is showing to see the landmarks and live scores.
 - `?debug=1` opens that view from the start.
-- `?force=` followed by `happy`, `sad`, `surprised`, `angry` or `wink` shows that filter
-  regardless of expression.
+- `?force=` followed by `happy`, `sad`, `surprised`, `angry`, `wink` or `off` starts with
+  that item chosen in the filter picker.
 
 ## Layout
 
@@ -85,6 +101,7 @@ because browsers only open the share sheet after a tap. Files are named like
 | `src/emotion.ts` | Turns scores into an expression, or neutral |
 | `src/geometry.ts` | Landmark anchor points and the mouth-droop measure |
 | `src/filters/` | One drawing per expression: rainbow, tears, burst, steam, twinkle |
+| `src/picker.ts`, `src/picker.css` | The filter picker and its expression levels |
 | `src/capture.ts`, `src/capture.css` | Photo and video capture, and its controls |
 | `public/models/` | The face tracking model |
 | `scripts/copy-wasm.mjs` | Copies MediaPipe's runtime into `public/wasm` before dev and build |
