@@ -218,11 +218,15 @@ main {
 
 .frame {
   position: relative;
-  /* As wide as fits, without the picture growing taller than the window. */
+  /* As wide as fits, without the picture growing taller than the window.
+     --controls-height is set in capture.css. */
   width: min(
     100%,
     1180px,
-    calc((100dvh - var(--nav-height) - var(--hint-height) - 20px) * var(--ratio))
+    calc(
+      (100dvh - var(--nav-height) - var(--controls-height, 0px) - var(--hint-height) - 20px) *
+        var(--ratio)
+    )
   );
   aspect-ratio: var(--ratio);
   border-radius: clamp(16px, 2.2vw, 26px);

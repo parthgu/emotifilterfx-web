@@ -1,4 +1,5 @@
 import './style.css'
+import { setupCapture } from './capture.ts'
 import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision'
 import { EmotionTracker, readScores } from './emotion.ts'
 import type { Emotion, ExpressionScores } from './emotion.ts'
@@ -18,6 +19,7 @@ const status = document.querySelector<HTMLElement>('#status')!
 const capsuleLabel = document.querySelector<HTMLElement>('#capsule-label')!
 const hint = document.querySelector<HTMLElement>('#hint')!
 const debugPanel = document.querySelector<HTMLElement>('#debug-panel')!
+const capture = setupCapture(canvas)
 
 // URL options for development: ?debug=1 opens the debug view (the D key
 // toggles it), and ?force=happy or ?force=sad shows a filter regardless of
@@ -102,6 +104,7 @@ async function start(): Promise<void> {
 }
 
 function stop(): void {
+  capture.stop()
   running = false
   stream?.getTracks().forEach((track) => track.stop())
   stream = null
