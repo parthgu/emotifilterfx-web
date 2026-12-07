@@ -144,15 +144,15 @@ main {
   max-width: 8.5em;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', 'Segoe UI',
     Roboto, system-ui, sans-serif;
-  font-size: clamp(2.75rem, 13vmin, 6rem);
+  font-size: clamp(2.5rem, 7.2vw, 5rem);
   font-weight: 600;
   line-height: 1.05;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
 .lede {
-  margin: clamp(20px, 3vmin, 28px) 0 0;
+  margin: 20px 0 0;
   max-width: 44ch;
   text-wrap: balance;
   font-size: clamp(1.1875rem, 2.1vw, 1.5rem);
