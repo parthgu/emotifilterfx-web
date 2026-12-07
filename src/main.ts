@@ -1,7 +1,7 @@
 import './style.css'
 import { setupCalibration } from './calibration-ui.ts'
-import type { Baseline } from './calibration.ts'
 import { setupCapture } from './capture.ts'
+import { setupDebug } from './debug.ts'
 import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision'
 import { EmotionTracker, readScores } from './emotion.ts'
 import type { Emotion, ExpressionScores } from './emotion.ts'
@@ -24,16 +24,16 @@ const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
 const status = document.querySelector<HTMLElement>('#status')!
 const capsuleLabel = document.querySelector<HTMLElement>('#capsule-label')!
 const hint = document.querySelector<HTMLElement>('#hint')!
-const debugPanel = document.querySelector<HTMLElement>('#debug-panel')!
 const capture = setupCapture(canvas)
 const calibration = setupCalibration()
 
-// URL options for development: ?debug=1 opens the debug view (the D key
-// toggles it), and ?force= with an expression name (happy, sad, surprised,
-// angry or wink) or "off" starts with that item chosen in the filter picker.
+// URL options for development: ?debug=1 starts with the debug view on (the
+// Debug button and the D key toggle it), and ?force= with an expression name
+// (happy, sad, surprised, angry or wink) or "off" starts with that item
+// chosen in the filter picker.
 const params = new URLSearchParams(location.search)
 const picker = setupPicker(canvas, params.get('force'))
-let debug = params.get('debug') === '1'
+const debug = setupDebug(canvas, params.get('debug'))
 
 // Start downloading the tracker straight away so it is usually ready by the
 // time the visitor has pressed Start and allowed the camera.
@@ -160,11 +160,19 @@ async function show(next: FrameSource): Promise<void> {
   status.textContent = ''
   hero.hidden = true
   stage.hidden = false
-  stopButton.textContent = next.kind === 'camera' ? 'Turn off camera' : 'Close'
+  if (next.kind === 'camera') {
+    // The second word is hidden from view on a narrow screen; see debug.css.
+    const rest = document.createElement('span')
+    rest.className = 'wide'
+    rest.textContent = ' camera'
+    stopButton.replaceChildren('Turn off', rest)
+  } else {
+    stopButton.textContent = 'Close'
+  }
   stopButton.hidden = false
   calibration.setLive(next.kind === 'camera')
   document.body.dataset.mode = 'camera'
-  debugPanel.hidden = !debug
+  debug.setShowing(true)
   showReadout('none')
 
   running = true
@@ -174,6 +182,7 @@ async function show(next: FrameSource): Promise<void> {
 function stop(): void {
   capture.stop()
   calibration.setLive(false)
+  debug.setShowing(false)
   running = false
   source?.release()
   source = null
@@ -209,7 +218,9 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
     const key = from.frameKey()
     if (key !== lastKey) {
       lastKey = key
+      const before = debug.on ? performance.now() : 0
       result = tracker.detectForVideo(from.image, now)
+      if (debug.on) debug.tracked(performance.now() - before)
     }
 
     const dt = Math.min(0.1, (now - lastFrame) / 1000)
@@ -237,14 +248,6 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
 
       const geometry = faceGeometry(landmarks, width, height)
       drawFilters(ctx, geometry, emotions[i], seconds, height)
-
-      if (debug) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)'
-        const dot = Math.max(1, width / 640)
-        for (const point of landmarks) {
-          ctx.fillRect(point.x * width - dot / 2, point.y * height - dot / 2, dot, dot)
-        }
-      }
     }
 
     // Calibration borrows the capsule and the hint while it measures and
@@ -252,7 +255,18 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
     if (calibration.frame(firstScores, dt)) shownReadout = null
     else showReadout(faces.length > 0 ? emotions[0].emotion : 'none')
     picker.showLevels(faces.length > 0 ? emotions[0] : null)
-    if (debug) showDebug(faces.length > 0 ? emotions[0] : null, firstScores, calibration.baseline)
+    if (debug.on) {
+      debug.frame({
+        faces,
+        trackers: emotions,
+        mirrored: from.mirrored,
+        scores: firstScores,
+        rest: calibration.baseline,
+        byHand: picker.choice !== 'auto',
+        width,
+        height,
+      })
+    }
   }
   requestAnimationFrame(frame)
 }
@@ -290,51 +304,6 @@ function showReadout(readout: Readout): void {
   hint.textContent = chosen?.hint ?? source?.hints?.[readout] ?? READOUT[readout].hint
 }
 
-/**
- * Lists the raw measurements and the smoothed expression scores. With a
- * calibration baseline in use, `rest` adds each measurement's resting value.
- */
-function showDebug(
-  primary: EmotionTracker | null,
-  scores: ExpressionScores | null,
-  rest: Baseline | null,
-): void {
-  const rows: [string, number, number?][] =
-    primary && scores
-      ? [
-          ['smile', scores.smile, rest?.smile],
-          ['droop ×10', scores.mouthDroop * 10, rest ? rest.mouthDroop * 10 : undefined],
-          ['inner brow', scores.browInnerUp, rest?.browInnerUp],
-          ['lip push', scores.lowerLipPush, rest?.lowerLipPush],
-          ['jaw open', scores.jawOpen, rest?.jawOpen],
-          ['outer brow', scores.browOuterUp, rest?.browOuterUp],
-          ['eye wide', scores.eyeWide, rest?.eyeWide],
-          ['brow down', scores.browDown, rest?.browDown],
-          ['lip press', scores.mouthPress, rest?.mouthPress],
-          ['blink left', scores.eyeBlinkLeft, rest?.eyeBlinkLeft],
-          ['blink right', scores.eyeBlinkRight, rest?.eyeBlinkRight],
-          ['→ happy', primary.scores.happy],
-          ['→ sad', primary.scores.sad],
-          ['→ surprised', primary.scores.surprised],
-          ['→ angry', primary.scores.angry],
-          ['→ wink', primary.scores.wink],
-        ]
-      : []
-  debugPanel.innerHTML = rows
-    .map(([name, value, resting]) => {
-      const fill = Math.round(Math.min(1, Math.max(0, value)) * 100)
-      const restCell = resting === undefined ? '' : `<span class="rest">${resting.toFixed(2)}</span>`
-      return `<div><dt>${name}</dt><dd><span class="bar"><i style="width:${fill}%"></i></span><span class="value">${value.toFixed(2)}</span>${restCell}</dd></div>`
-    })
-    .join('')
-}
-
 startButton.addEventListener('click', () => void start())
 stopButton.addEventListener('click', stop)
 onFileChosen((file) => void startFile(file))
-window.addEventListener('keydown', (event) => {
-  if (event.key.toLowerCase() === 'd' && running) {
-    debug = !debug
-    debugPanel.hidden = !debug
-  }
-})

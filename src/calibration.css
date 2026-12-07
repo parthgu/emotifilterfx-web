@@ -66,15 +66,3 @@
 .capsule[data-calibration='done'] .calibration-mark .tick {
   display: inline;
 }
-
-/* Developer view: with a baseline in use, each measurement's resting value
-   is listed beside the live one. */
-#debug-panel div:has(.rest) {
-  grid-template-columns: 13ch 80px 5ch 5ch;
-}
-
-#debug-panel .rest {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.6);
-}

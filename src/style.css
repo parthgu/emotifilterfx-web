@@ -315,59 +315,6 @@ body[data-emotion='wink'] .capsule .dot {
   color: var(--text-secondary);
 }
 
-/* Developer view, opened with the D key. */
-#debug-panel {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(28, 28, 30, 0.72);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  color: #ffffff;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.7;
-  /* The list is taller than the picture on a phone; scroll it there. */
-  max-height: calc(100% - 28px);
-  overflow-y: auto;
-}
-
-#debug-panel div {
-  display: grid;
-  grid-template-columns: 13ch 80px 5ch;
-  align-items: center;
-  gap: 10px;
-}
-
-#debug-panel dt {
-  color: rgba(255, 255, 255, 0.6);
-}
-
-#debug-panel dd {
-  display: contents;
-}
-
-#debug-panel .bar {
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.18);
-  overflow: hidden;
-}
-
-#debug-panel .bar i {
-  display: block;
-  height: 100%;
-  background: #ffffff;
-}
-
-#debug-panel .value {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
 @keyframes rise {
   from {
     opacity: 0;

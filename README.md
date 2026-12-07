@@ -114,12 +114,41 @@ downloaded. A video that reaches the 15 second limit shows a **Share video** but
 because browsers only open the share sheet after a tap. Files are named like
 `emotifilterfx-2026-12-07-153012.png`. Nothing is uploaded.
 
+## Debug view
+
+**Debug**, in the top bar while the camera or a file is showing, shows what the tracker
+sees and how the expression rules are reading it. The `D` key does the same.
+
+- **On the face** — a dot on each of the 478 landmarks, with lines along the face outline,
+  eyes, brows and lips and a ring on each iris. The lines take the colour of the status dot
+  while a filter is on for that face. With two faces in view, each is numbered.
+- **Expressions** — the five smoothed scores for the first face, listed in the order they
+  take priority. Each bar has a tick where its filter switches on and a fainter one where
+  it switches off again. The row whose filter is on is marked with a filled dot in its
+  colour. A ring means the score is past its threshold but waiting: for its hold time, or
+  behind an expression that ranks above it. A line under the list says so when the filter
+  picker is not on Auto, because expressions do not switch filters then.
+- **Measurements** — the eleven readings the scores are worked out from. Mouth droop is
+  shown ten times over so it can be read beside the others. With a calibration baseline in
+  use there are three numbers: `raw` is what the tracker reads, `rest` is the resting
+  value (also a tick on the bar), and `used` is what the rules are given. The heading
+  opens and closes the list.
+- **Frame rate** — frames drawn per second, how many pictures a second the tracker is
+  given and how long it takes over each, the number of faces, and the picture's size. A
+  photo is tracked for its first few frames and then reads `tracking idle`.
+
+The marks are drawn on a layer over the picture, not on it, so a photo or video saved with
+the view on comes out the same as with it off. On a small picture, such as on a phone, the
+panel shrinks and starts with the measurements closed; on a short, wide one it shows the
+expressions and scrolls for the rest.
+
+The choice is kept in this browser (`localStorage`, key `emotifilterfx.debug`), so the view
+is still on at the next visit. Nothing is built or drawn until it is first switched on.
+
 ## Development options
 
-- Press `D` while the camera or a file is showing to see the landmarks and live scores.
-  With a calibration baseline in use, a second column of numbers lists each measurement's
-  resting value.
-- `?debug=1` opens that view from the start.
+- `?debug=1` starts with the debug view on, and `?debug=0` with it off, whatever was chosen
+  last time. Neither changes the remembered choice.
 - `?force=` followed by `happy`, `sad`, `surprised`, `angry`, `wink` or `off` starts with
   that item chosen in the filter picker.
 
@@ -137,5 +166,6 @@ because browsers only open the share sheet after a tap. Files are named like
 | `src/filters/` | One drawing per expression: rainbow, tears, burst, steam, twinkle |
 | `src/picker.ts`, `src/picker.css` | The filter picker and its expression levels |
 | `src/capture.ts`, `src/capture.css` | Photo and video capture, and its controls |
+| `src/debug.ts`, `src/debug.css` | The debug view: marks on the face and the panel of readings |
 | `public/models/` | The face tracking model |
 | `scripts/copy-wasm.mjs` | Copies MediaPipe's runtime into `public/wasm` before dev and build |

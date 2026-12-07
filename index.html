@@ -14,6 +14,7 @@
   <body data-mode="hero">
     <header class="nav">
       <span class="wordmark">EmotifilterFX</span>
+      <button id="debug" class="text-button" type="button" aria-pressed="false" aria-keyshortcuts="D" title="Show what the tracker sees (D)" hidden>Debug</button>
       <button id="calibrate" class="text-button" type="button" hidden>Calibrate</button>
       <button id="stop" class="text-button" type="button" hidden>Turn off camera</button>
     </header>
@@ -42,7 +43,7 @@
             <span class="dot" aria-hidden="true"></span>
             <span id="capsule-label">No face</span>
           </div>
-          <dl id="debug-panel" hidden></dl>
+          <div id="debug-panel" role="group" aria-label="Debug readings" hidden></div>
         </div>
         <div id="capture" class="capture">
           <div class="capture-top">

@@ -1,0 +1,372 @@
+/* ---------- Debug view ---------- */
+
+/* Switched on with the Debug button in the navigation bar, or the D key.
+   Colours come from style.css. */
+
+/* The button sits with Calibrate and "Turn off camera" on the right. Its auto
+   margin takes up the free space; Calibrate, which follows it, gives up its
+   own so the three stay together. */
+#debug {
+  margin-left: auto;
+  margin-right: 22px;
+  white-space: nowrap;
+}
+
+#debug + #calibrate {
+  margin-left: 0;
+}
+
+/* A dot before the label says whether the view is on: a ring when it is off,
+   filled when it is on. */
+#debug::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  opacity: 0.55;
+  transition: background-color 200ms var(--ease), opacity 200ms var(--ease);
+}
+
+#debug[aria-pressed='true']::before {
+  background: currentColor;
+  opacity: 1;
+}
+
+/* The marks on the face. A canvas of its own over the picture, so the marks
+   are never part of a photo or video. */
+.debug-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The readings, in the same dark capsule material as the status label. It
+   stops above the filter picker; --picker-reach is set in picker.css. */
+#debug-panel {
+  --bar: 80px;
+  --quiet: rgba(255, 255, 255, 0.6);
+  --rule: rgba(255, 255, 255, 0.14);
+  position: absolute;
+  left: 14px;
+  bottom: calc(var(--picker-reach, 6px) + 8px);
+  max-height: calc(100% - var(--picker-reach, 6px) - 22px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(28, 28, 30, 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  color: #ffffff;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Frame rate and tracking, wrapped to whatever width the rows below take. */
+.debug-stats {
+  width: 0;
+  min-width: 100%;
+  margin: 0 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5ch;
+  color: var(--quiet);
+  line-height: 1.5;
+}
+
+.debug-fps {
+  color: #ffffff;
+}
+
+/* One grid per list; each row's cells are placed straight into it, so the
+   bars and numbers line up down the list. */
+.debug-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(var(--bar), 1fr) 5ch;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.debug-row {
+  display: contents;
+}
+
+.debug-name {
+  color: var(--quiet);
+}
+
+.debug-value {
+  text-align: right;
+}
+
+.debug-bar {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.debug-bar i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #ffffff;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+/* Ticks across a bar: where an expression switches on and, fainter, where it
+   switches off again; on a measurement, where the resting value sits. */
+.debug-bar b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  margin-left: -0.5px;
+  background: #ffffff;
+}
+
+.debug-bar b.off {
+  top: -2px;
+  bottom: -2px;
+  opacity: 0.45;
+}
+
+/* --- Expressions --- */
+
+.debug-expressions {
+  grid-template-columns: max-content minmax(var(--bar), 1fr) 4ch;
+}
+
+.debug-row[data-expression='happy'] {
+  --tone: var(--happy);
+}
+
+.debug-row[data-expression='sad'] {
+  --tone: var(--sad);
+}
+
+.debug-row[data-expression='surprised'] {
+  --tone: var(--surprised);
+}
+
+.debug-row[data-expression='angry'] {
+  --tone: var(--angry);
+}
+
+.debug-row[data-expression='wink'] {
+  --tone: var(--wink);
+}
+
+/* The mark before each name: filled in the expression's colour while its
+   filter is on, a ring while its score is past the threshold but waiting. */
+.debug-expressions .debug-name::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+.debug-row[data-state='over'] .debug-name::before {
+  box-shadow: inset 0 0 0 1.5px var(--tone);
+}
+
+.debug-row[data-state='on'] .debug-name::before {
+  background: var(--tone);
+}
+
+.debug-row[data-state='on'] .debug-name {
+  color: #ffffff;
+}
+
+.debug-row[data-state='on'] .debug-bar i {
+  background: var(--tone);
+}
+
+.debug-note {
+  width: 0;
+  min-width: 100%;
+  margin: 4px 0 0;
+  color: var(--quiet);
+  line-height: 1.4;
+}
+
+/* --- Measurements --- */
+
+.debug-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 6px 0 0;
+  padding: 5px 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  color: var(--quiet);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.debug-more:hover {
+  color: #ffffff;
+}
+
+/* White and drawn inside, like the picker's: the accent blue is hard to see
+   over a picture. */
+.debug-more:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* A chevron: down when there is more to open, up when it is open. */
+.debug-more::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin: 0 2px 2px 12px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.debug-more[aria-expanded='true']::after {
+  margin-bottom: -3px;
+  transform: rotate(225deg);
+}
+
+.debug-measures {
+  margin-top: 2px;
+}
+
+/* The resting value and the change from it only mean something with a
+   calibration baseline in use. */
+.debug-rest,
+.debug-used,
+.debug-columns,
+.debug-bar b.rest {
+  display: none;
+}
+
+.debug-measures[data-rest] {
+  grid-template-columns: max-content minmax(var(--bar), 1fr) 5ch 5ch 5ch;
+}
+
+.debug-measures[data-rest] .debug-rest,
+.debug-measures[data-rest] .debug-used,
+.debug-measures[data-rest] .debug-bar b.rest {
+  display: block;
+}
+
+.debug-measures[data-rest] .debug-columns {
+  display: contents;
+}
+
+.debug-columns,
+.debug-measures .debug-rest {
+  color: var(--quiet);
+}
+
+/* --- A small picture: a phone, or a short window --- */
+
+/* The panel shrinks, keeps clear of the status label at the top (51px: the
+   label and a gap), and starts with the measurements closed. Set from
+   debug.ts, which knows the picture's size. */
+#debug-panel[data-compact] {
+  --bar: 44px;
+  left: 10px;
+  max-height: calc(100% - var(--picker-reach, 6px) - 8px - 51px);
+  padding: 6px 10px;
+  font-size: 10px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The expressions come first, so they are what shows when a short, wide
+   picture leaves room for little else. The rest is a scroll away. */
+#debug-panel[data-compact] .debug-stats {
+  order: 1;
+  margin: 5px 0 0;
+  padding: 5px 0 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 0;
+}
+
+#debug-panel[data-compact] .debug-more,
+#debug-panel[data-compact] .debug-measures {
+  order: 2;
+}
+
+#debug-panel[data-compact] .debug-rows {
+  column-gap: 8px;
+}
+
+#debug-panel[data-compact] .debug-more {
+  margin-top: 5px;
+  padding: 7px 0 3px;
+}
+
+/* No room for three columns of numbers; the tick on the bar still shows rest. */
+#debug-panel[data-compact] .debug-measures[data-rest] {
+  grid-template-columns: max-content minmax(var(--bar), 1fr) 5ch 5ch;
+}
+
+#debug-panel[data-compact] .debug-measures[data-rest] .debug-rest {
+  display: none;
+}
+
+/* On a phone the bar has no room for a third action beside the wordmark, so
+   the gaps close up and "Turn off camera" reads "Turn off". The second word
+   stays in the button's accessible name, as with "Reset calibration". */
+@media (max-width: 440px) {
+  #debug,
+  #debug + #calibrate {
+    margin-right: 12px;
+  }
+
+  #stop .wide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The narrowest phones: the bar also gives up some of its side padding while
+   the picture is showing, or Debug would touch the wordmark. */
+@media (max-width: 374px) {
+  body[data-mode='camera'] .nav {
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  }
+
+  #debug,
+  #debug + #calibrate {
+    margin-right: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #debug::before {
+    transition: none;
+  }
+}
