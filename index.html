@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Live camera filters that follow your expression. Smile for a rainbow, frown for tears."
+    />
+    <title>EmotifilterFX</title>
+  </head>
+  <body data-mode="hero">
+    <header class="nav">
+      <span class="wordmark">EmotifilterFX</span>
+      <button id="stop" class="text-button" type="button" hidden>Turn off camera</button>
+    </header>
+
+    <main>
+      <section id="hero" class="hero">
+        <div class="hero-copy">
+          <h1>Smile for a rainbow.<br /><span>Frown for tears.</span></h1>
+          <p class="lede">Live camera filters that follow your expression.</p>
+          <button id="start" class="primary" type="button">Start camera</button>
+          <p id="status" class="status" role="status"></p>
+        </div>
+        <p class="footnote">
+          Runs entirely in your browser. Your video never leaves this device.
+        </p>
+      </section>
+
+      <section id="stage" class="stage" hidden>
+        <div class="frame">
+          <canvas id="view"></canvas>
+          <div class="capsule" role="status">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="capsule-label">No face</span>
+          </div>
+          <dl id="debug-panel" hidden></dl>
+        </div>
+        <p id="hint" class="hint"></p>
+      </section>
+
+      <video id="camera" playsinline muted></video>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

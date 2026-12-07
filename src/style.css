@@ -1,0 +1,371 @@
+:root {
+  color-scheme: light dark;
+
+  --page: #f5f5f7;
+  --text: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --hairline: rgba(0, 0, 0, 0.1);
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --frame-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);
+
+  /* Status colours, tuned to read on the dark capsule over video. */
+  --happy: #ffd60a;
+  --sad: #64b5ff;
+  --idle: #98989d;
+
+  --nav-height: 52px;
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI',
+    Roboto, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #000000;
+    --text: #f5f5f7;
+    --text-secondary: #86868b;
+    --hairline: rgba(255, 255, 255, 0.14);
+    --accent: #0a84ff;
+    --accent-hover: #2b95ff;
+    --frame-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--text);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 3px;
+}
+
+/* ---------- Navigation bar ---------- */
+
+.nav {
+  flex: none;
+  height: var(--nav-height);
+  padding: 0 max(22px, env(safe-area-inset-right)) 0 max(22px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid transparent;
+  transition: border-color 400ms var(--ease);
+}
+
+body[data-mode='camera'] .nav {
+  border-bottom-color: var(--hairline);
+}
+
+.wordmark {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.text-button {
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  text-decoration: underline;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* The video element only feeds the canvas; the canvas is what people see. */
+#camera {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Opening screen ---------- */
+
+.hero {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  padding: 0 22px;
+  text-align: center;
+}
+
+.hero-copy {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Sits a little above true centre, where the eye expects it. */
+  padding-bottom: 6vh;
+  animation: rise 900ms var(--ease-out) both;
+}
+
+.hero h1 {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', 'Segoe UI',
+    Roboto, system-ui, sans-serif;
+  font-size: clamp(2.5rem, 7.2vw, 5rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+.hero h1 span {
+  color: var(--text-secondary);
+}
+
+.lede {
+  margin: 20px 0 0;
+  max-width: 44ch;
+  text-wrap: balance;
+  font-size: clamp(1.1875rem, 2.1vw, 1.5rem);
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  color: var(--text-secondary);
+}
+
+.primary {
+  margin-top: 32px;
+  min-width: 150px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 980px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background-color 200ms var(--ease), opacity 200ms var(--ease);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.status {
+  margin: 18px 0 0;
+  min-height: 1.4em;
+  max-width: 42ch;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.footnote {
+  margin: 0;
+  padding: 0 0 max(22px, env(safe-area-inset-bottom));
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* ---------- Camera screen ---------- */
+
+.stage {
+  /* Width-to-height ratio of the camera picture; set from the live video. */
+  --ratio: 1.3333;
+  --hint-height: 64px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 20px 0;
+  animation: settle 700ms var(--ease-out) both;
+}
+
+.frame {
+  position: relative;
+  /* As wide as fits, without the picture growing taller than the window. */
+  width: min(
+    100%,
+    1180px,
+    calc((100dvh - var(--nav-height) - var(--hint-height) - 20px) * var(--ratio))
+  );
+  aspect-ratio: var(--ratio);
+  border-radius: clamp(16px, 2.2vw, 26px);
+  overflow: hidden;
+  background: #000000;
+  box-shadow: var(--frame-shadow);
+}
+
+#view {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.capsule {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 12px;
+  border-radius: 980px;
+  background: rgba(28, 28, 30, 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.capsule .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--idle);
+  transition: background-color 300ms var(--ease), box-shadow 300ms var(--ease);
+}
+
+body[data-emotion='neutral'] .capsule .dot {
+  background: var(--idle);
+  box-shadow: none;
+}
+
+body[data-emotion='happy'] .capsule .dot {
+  background: var(--happy);
+  box-shadow: none;
+}
+
+body[data-emotion='sad'] .capsule .dot {
+  background: var(--sad);
+  box-shadow: none;
+}
+
+.hint {
+  flex: none;
+  height: var(--hint-height);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* Developer view, opened with the D key. */
+#debug-panel {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(28, 28, 30, 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  color: #ffffff;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+#debug-panel div {
+  display: grid;
+  grid-template-columns: 13ch 80px 5ch;
+  align-items: center;
+  gap: 10px;
+}
+
+#debug-panel dt {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+#debug-panel dd {
+  display: contents;
+}
+
+#debug-panel .bar {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+#debug-panel .bar i {
+  display: block;
+  height: 100%;
+  background: #ffffff;
+}
+
+#debug-panel .value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(0.975);
+  }
+}
+
+@media (max-width: 600px) {
+  .stage {
+    padding: 14px 14px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy,
+  .stage {
+    animation: none;
+  }
+}
