@@ -54,6 +54,36 @@ The thresholds in `src/emotion.ts` for every expression except happy were set fr
 photos and have not been tuned on live faces yet. Known misses on those photos: a
 bared-teeth snarl scores as a smile, and shouting with raised brows scores as surprise.
 
+## Calibration
+
+Resting faces differ. Some mouths turn down at rest, some brows sit low, and the tracker
+scores a faint habitual smile as a clear one. **Calibrate**, in the top bar while the
+camera is on, records your resting face so that expressions are judged against it.
+
+- Press it, relax your face and hold still. After half a second to settle, every
+  expression measurement is averaged for two seconds. The label over the picture fills a
+  ring while it measures and says **Calibrated** when it is done. **Cancel** stops it, and
+  it stops by itself if no face is in view; either way nothing changes.
+- From then on each measurement is its change from that resting value, so the resting
+  face reads Neutral. A score is rescaled so that rest reads 0 and the top still reads 1;
+  mouth droop has its resting value taken off. The rules, priorities, smoothing and
+  thresholds are the same ones as without a baseline.
+- Sad is the one rule that gets more sensitive. With the resting droop known, tears switch
+  on at a droop of about 0.018 of the mouth's width beyond rest, against 0.032 in all
+  without a baseline. These two numbers have not been tuned on live faces either.
+- Hold a relaxed face, not a pleasant one. Whatever is held becomes Neutral, so
+  calibrating on a slight smile can make a relaxed face read as sad afterwards.
+- The baseline is kept in this browser (`localStorage`, key `emotifilterfx.baseline`), so
+  it is still there on the next visit. It is not sent anywhere. Where the browser blocks
+  storage it lasts until the page is closed.
+- **Reset calibration** forgets it and goes back to the fixed thresholds. On a narrow
+  screen the button reads **Reset**.
+- There is one baseline per browser, and it is applied to every face in the picture. A
+  second person in view, or the next person to use the browser, is judged against the
+  first person's resting face until someone calibrates again.
+- It is for the live camera only. The action is hidden for a photo or video file, and a
+  stored baseline is not applied to files.
+
 ## Choosing a filter
 
 A strip along the bottom of the picture lists **Auto**, the five filters and **Off**.
@@ -87,6 +117,8 @@ because browsers only open the share sheet after a tap. Files are named like
 ## Development options
 
 - Press `D` while the camera or a file is showing to see the landmarks and live scores.
+  With a calibration baseline in use, a second column of numbers lists each measurement's
+  resting value.
 - `?debug=1` opens that view from the start.
 - `?force=` followed by `happy`, `sad`, `surprised`, `angry`, `wink` or `off` starts with
   that item chosen in the filter picker.
@@ -99,6 +131,8 @@ because browsers only open the share sheet after a tap. Files are named like
 | `src/media.ts` | Opening a photo or video file, by button or by drag and drop |
 | `src/tracker.ts` | Loads the face tracker |
 | `src/emotion.ts` | Turns scores into an expression, or neutral |
+| `src/calibration.ts` | The resting-face baseline: measuring, applying and storing it |
+| `src/calibration-ui.ts`, `src/calibration.css` | The Calibrate action and its progress display |
 | `src/geometry.ts` | Landmark anchor points and the mouth-droop measure |
 | `src/filters/` | One drawing per expression: rainbow, tears, burst, steam, twinkle |
 | `src/picker.ts`, `src/picker.css` | The filter picker and its expression levels |

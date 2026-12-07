@@ -1,0 +1,80 @@
+/* ---------- Calibration ---------- */
+
+/* The action sits in the navigation bar, beside "Turn off camera". The auto
+   margin takes up the free space, so the two stay together on the right. */
+#calibrate {
+  margin-left: auto;
+  margin-right: 22px;
+  white-space: nowrap;
+}
+
+/* Too little room for "Reset calibration" next to the wordmark on a phone.
+   The second word stays in the button's accessible name. */
+@media (max-width: 480px) {
+  #calibrate {
+    margin-right: 16px;
+  }
+
+  #calibrate .wide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* While calibration is using the status capsule, this mark replaces its dot:
+   a ring that fills while measuring, a tick when done, an empty ring otherwise. */
+.calibration-mark {
+  display: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 -1px 0 -2px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.capsule[data-calibration] .dot {
+  display: none;
+}
+
+.capsule[data-calibration] .calibration-mark {
+  display: block;
+}
+
+.calibration-mark .track {
+  stroke: rgba(255, 255, 255, 0.3);
+}
+
+.calibration-mark .progress {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.calibration-mark .tick,
+.capsule:not([data-calibration='measuring']) .calibration-mark .progress,
+.capsule[data-calibration='done'] .calibration-mark .track {
+  display: none;
+}
+
+.capsule[data-calibration='done'] .calibration-mark .tick {
+  display: inline;
+}
+
+/* Developer view: with a baseline in use, each measurement's resting value
+   is listed beside the live one. */
+#debug-panel div:has(.rest) {
+  grid-template-columns: 13ch 80px 5ch 5ch;
+}
+
+#debug-panel .rest {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.6);
+}
