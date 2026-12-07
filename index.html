@@ -39,6 +39,26 @@
           </div>
           <dl id="debug-panel" hidden></dl>
         </div>
+        <div id="capture" class="capture">
+          <div class="capture-top">
+            <div id="capture-mode" class="switch" role="radiogroup" aria-label="Capture mode">
+              <label><input type="radio" name="capture-mode" value="photo" checked /><span>Photo</span></label>
+              <label><input type="radio" name="capture-mode" value="video" /><span>Video</span></label>
+            </div>
+            <p id="capture-time" class="capture-time" role="timer" hidden>
+              <span class="dot" aria-hidden="true"></span>
+              <span id="capture-elapsed">0:00</span>
+            </p>
+          </div>
+          <button id="shutter" class="shutter" type="button" aria-label="Take photo">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="ring" cx="32" cy="32" r="30.5" />
+              <circle class="progress" cx="32" cy="32" r="30.5" pathLength="1" />
+            </svg>
+            <span class="core"></span>
+          </button>
+          <p id="capture-status" class="visually-hidden" role="status"></p>
+        </div>
         <p id="hint" class="hint"></p>
       </section>
 

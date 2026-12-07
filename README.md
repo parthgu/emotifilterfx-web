@@ -34,6 +34,20 @@ Browsers only allow camera access on `localhost` or over https.
 The sad thresholds in `src/emotion.ts` were set from a handful of test photos and have not
 been tuned on live faces yet.
 
+## Photos and video
+
+Under the picture there is a shutter button and a Photo / Video switch. Both save what the
+frame shows: the mirrored camera picture with its filters.
+
+- **Photo** — a PNG at the camera's full resolution.
+- **Video** — up to 15 seconds, no sound. MP4 where the browser can record it, otherwise
+  WebM. If the browser cannot record at all, only the photo button is shown.
+
+Where the browser can share files, the result opens the system share sheet; otherwise it is
+downloaded. A video that reaches the 15 second limit shows a **Share video** button instead,
+because browsers only open the share sheet after a tap. Files are named like
+`emotifilterfx-2026-12-07-153012.png`. Nothing is uploaded.
+
 ## Development options
 
 - Press `D` while the camera is on to show the landmarks and live scores.
@@ -49,5 +63,6 @@ been tuned on live faces yet.
 | `src/emotion.ts` | Turns scores into happy / sad / neutral |
 | `src/geometry.ts` | Landmark anchor points and the mouth-droop measure |
 | `src/filters/` | The rainbow and tear drawings |
+| `src/capture.ts`, `src/capture.css` | Photo and video capture, and its controls |
 | `public/models/` | The face tracking model |
 | `scripts/copy-wasm.mjs` | Copies MediaPipe's runtime into `public/wasm` before dev and build |
