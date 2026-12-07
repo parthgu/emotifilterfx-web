@@ -31,16 +31,22 @@ const PHOTO_PASSES = 20
 
 const PHOTO_HINTS = {
   none: 'No face found in this photo.',
-  neutral: 'Photos with a big smile or a clear frown work best.',
+  neutral: 'Photos with a clear smile, frown, gasp, scowl or wink work best.',
   happy: 'A smile. Rainbow on.',
   sad: 'A frown. Tears on.',
+  surprised: 'A gasp. Surprise lines on.',
+  angry: 'A scowl. Steam on.',
+  wink: 'A wink. Sparkles on.',
 }
 
 const VIDEO_HINTS = {
   none: 'No face in view.',
-  neutral: 'The filters appear when someone smiles or frowns.',
+  neutral: 'The filters appear when someone smiles, frowns, gasps, scowls or winks.',
   happy: 'Rainbow on.',
   sad: 'Tears on.',
+  surprised: 'Surprise lines on.',
+  angry: 'Steam on.',
+  wink: 'Sparkles on.',
 }
 
 const IMAGE_NAME = /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i

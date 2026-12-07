@@ -206,11 +206,17 @@ export class EmotionTracker {
         const rule = RULES[next]
         if (this.scores[next] < rule.off && this.ages[next] >= rule.minSeconds) next = 'neutral'
       }
-      // The first expression in priority order that is ready takes over,
-      // unless the current one ranks above it.
-      const ready = EXPRESSIONS.find((e) => this.held[e] > 0 && this.held[e] >= RULES[e].hold)
-      if (ready && (next === 'neutral' || EXPRESSIONS.indexOf(ready) < EXPRESSIONS.indexOf(next))) {
-        next = ready
+      // The first expression in priority order whose score is over its
+      // threshold takes over once it has held long enough, unless the current
+      // one ranks above it. Later ones wait behind it meanwhile, so tears do
+      // not flash up while a wink is still being confirmed.
+      const leading = EXPRESSIONS.find((e) => this.held[e] > 0)
+      if (
+        leading &&
+        this.held[leading] >= RULES[leading].hold &&
+        (next === 'neutral' || EXPRESSIONS.indexOf(leading) < EXPRESSIONS.indexOf(next))
+      ) {
+        next = leading
       }
     }
 
