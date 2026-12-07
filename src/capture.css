@@ -209,24 +209,9 @@
   white-space: nowrap;
 }
 
-.capture-note span,
-.capture-note button {
+.capture-note span {
   display: block;
   padding: 7px 14px;
-}
-
-.capture-note button {
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-
-.capture-note button:hover {
-  background: rgba(255, 255, 255, 0.12);
 }
 
 .visually-hidden {
