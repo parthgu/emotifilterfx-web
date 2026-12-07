@@ -7,6 +7,11 @@
   --hairline: rgba(0, 0, 0, 0.1);
   --accent: #0071e3;
   --accent-hover: #0077ed;
+  /* A ghost button (.text-button): the fill behind it when hovered and when
+     pressed, and its label over that fill, deepened to stay easy to read. */
+  --ghost-hover: color-mix(in srgb, var(--accent) 10%, transparent);
+  --ghost-active: color-mix(in srgb, var(--accent) 18%, transparent);
+  --ghost-label: color-mix(in srgb, var(--accent) 80%, #000000);
   --frame-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);
 
   /* Status colours, tuned to read on the dark capsule over video. */
@@ -35,6 +40,9 @@
     --hairline: rgba(255, 255, 255, 0.14);
     --accent: #0a84ff;
     --accent-hover: #2b95ff;
+    --ghost-hover: color-mix(in srgb, var(--accent) 20%, transparent);
+    --ghost-active: color-mix(in srgb, var(--accent) 32%, transparent);
+    --ghost-label: var(--accent-hover);
     --frame-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
   }
 }
@@ -73,7 +81,8 @@ body {
   padding: 0 max(22px, env(safe-area-inset-right)) 0 max(22px, env(safe-area-inset-left));
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* Room between the buttons' hover fills. */
+  gap: 4px;
   border-bottom: 1px solid transparent;
   transition: border-color 400ms var(--ease);
 }
@@ -86,20 +95,57 @@ body[data-mode='camera'] .nav {
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.015em;
+  /* Everything after the wordmark sits together on the right. */
+  margin-right: auto;
 }
 
+/* A ghost button: only a label at rest, with a soft fill behind it when
+   hovered or pressed. */
 .text-button {
-  padding: 6px 2px;
+  --pad-x: 12px;
+  padding: 7px var(--pad-x);
   border: 0;
+  border-radius: 980px;
   background: none;
   color: var(--accent);
   font: inherit;
   font-size: 15px;
+  line-height: 1.2;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 200ms var(--ease), color 200ms var(--ease),
+    opacity 200ms var(--ease);
 }
 
-.text-button:hover {
-  text-decoration: underline;
+/* Only where the pointer can hover: on a touch screen the hover state stays
+   on after a tap, which would leave the button lit. */
+@media (hover: hover) {
+  .text-button:hover:not(:disabled) {
+    background: var(--ghost-hover);
+    color: var(--ghost-label);
+  }
+}
+
+.text-button:active:not(:disabled) {
+  background: var(--ghost-active);
+  color: var(--ghost-label);
+  /* A press answers at once; the fill eases back out on release. */
+  transition-duration: 0ms;
+}
+
+.text-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.nav .text-button {
+  white-space: nowrap;
+}
+
+/* The padding is there for the fill. Pull the last button on show back by
+   that much, so its label still ends at the page margin. */
+.nav .text-button:nth-last-child(1 of .text-button:not([hidden])) {
+  margin-right: calc(-1 * var(--pad-x));
 }
 
 main {
@@ -385,6 +431,20 @@ body[data-emotion='wink'] .capsule .dot {
 @media (max-width: 600px) {
   .stage {
     padding: 14px 14px 0;
+  }
+}
+
+/* On a phone the wordmark and two buttons only just fit, so the buttons sit
+   closer together: their labels are as far apart as before they had fills. */
+@media (max-width: 480px) {
+  .nav {
+    gap: 0;
+  }
+
+  .nav .text-button {
+    --pad-x: 8px;
+    /* Keeps the focus ring off the label next door. */
+    outline-offset: 1px;
   }
 }
 
