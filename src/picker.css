@@ -160,13 +160,8 @@
 
 /* ---------- Making room over the picture ---------- */
 
-/* The developer view and the capture messages used to sit on the bottom edge;
-   both now stop above the picker. */
-.frame #debug-panel {
-  bottom: calc(var(--picker-reach) + 8px);
-  max-height: calc(100% - var(--picker-reach) - 22px);
-}
-
+/* The capture messages used to sit on the bottom edge; they now stop above
+   the picker. The debug panel does the same from debug.css. */
 .frame .capture-note {
   bottom: calc(var(--picker-reach) + 8px);
 }

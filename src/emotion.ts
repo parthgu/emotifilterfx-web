@@ -152,7 +152,7 @@ export function angryScore(s: ExpressionScores): number {
   return clamp01(brows * noSmile - winkScore(s))
 }
 
-interface Rule {
+export interface Rule {
   score: (s: ExpressionScores) => number
   // A filter switches on above `on` and stays on until the score drops below
   // `off`, which stops it flickering when a score hovers around one threshold.
@@ -166,7 +166,7 @@ interface Rule {
 
 // Thresholds for the three newer expressions were set from a few dozen test
 // photos and have not been tuned on live faces.
-const RULES: Record<Expression, Rule> = {
+export const RULES: Readonly<Record<Expression, Rule>> = {
   happy: { score: happyScore, on: 0.5, off: 0.35, hold: 0, minSeconds: 0 },
   sad: { score: sadScore, on: 0.45, off: 0.3, hold: 0, minSeconds: 0 },
   surprised: { score: surprisedScore, on: 0.5, off: 0.3, hold: 0, minSeconds: 0 },
