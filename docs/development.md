@@ -52,7 +52,7 @@ are saved or the tab closes.
 | `src/main.ts` | Camera, render loop and on-screen readout |
 | `src/start-button.ts`, `src/start-button.css` | The Start camera button while the camera starts: its spinner, label and width |
 | `src/media.ts` | Opening a photo or video file, by button or by drag and drop |
-| `src/tracker.ts` | Loads the face tracker |
+| `src/tracker.ts`, `public/tracker-worker.js` | Loads the face tracker and runs it on a worker thread, so a slow device keeps drawing smoothly. Where a worker cannot run it, it runs on the page instead |
 | `src/emotion.ts` | Turns scores into an expression, or neutral |
 | `src/geometry.ts` | Landmark anchor points, and the measures taken from landmarks: mouth droop, mouth width and lip fullness |
 | `src/calibration.ts` | The resting face: measuring, applying and storing it |
@@ -66,7 +66,7 @@ are saved or the tab closes.
 | `src/png.ts`, `src/png-worker.ts` | Writes a photo's file on a worker thread, so a busy page does not hold it up |
 | `src/debug.ts`, `src/debug.css` | The debug view: marks on the face and the panel of readings |
 | `public/models/` | The face tracking model |
-| `scripts/copy-wasm.mjs` | Copies MediaPipe's runtime into `public/wasm` before dev and build |
+| `scripts/copy-wasm.mjs` | Copies MediaPipe's runtime, and the copy of MediaPipe the tracker's worker loads, into `public/wasm` before dev and build |
 
 ## Deployment
 

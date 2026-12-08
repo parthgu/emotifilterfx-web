@@ -21,7 +21,8 @@ export function drawRainbow(
   const left = lip[0]
   const right = lip[lip.length - 1]
   const unit = face.eyeDistance
-  const top = Math.min(...lip.map((p) => p.y))
+  let top = Infinity
+  for (const p of lip) top = Math.min(top, p.y)
   const centreX = (left.x + right.x) / 2
   const fullLength = frameHeight - top
   const grown = 1 - (1 - level) ** 3
