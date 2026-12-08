@@ -81,6 +81,16 @@ export function happyScore(s: ExpressionScores): number {
 const BROW_DOWN_START = 0.3
 const BROW_DOWN_FULL = 0.65
 
+// The same two numbers for the angry rule when brow-down is measured from a
+// person's own resting face. With the resting value taken off and what is
+// left rescaled by `fromRest`, a clear scowl reads 0.2 to 0.6, so the numbers
+// above, which switch steam on at 0.475, leave most scowls short of it or
+// only just over. These switch it on at 0.35. That is as low as it goes
+// before the passing frowns of ordinary talking set it off: on clips of
+// sixteen people talking to a camera, two got steam at 0.35 and six at 0.3.
+const BROW_DOWN_START_FROM_REST = 0.15
+const BROW_DOWN_FULL_FROM_REST = 0.55
+
 // Mouth droop at which a face starts to count as sad, and the extra droop
 // that takes the score from 0 to 1. Set from a handful of test photos. The
 // start has to sit above most people's resting droop, which costs sensitivity.
@@ -145,9 +155,18 @@ export function winkScore(s: ExpressionScores): number {
  * smile), so a smile cancels it, and so does a wink, which pulls a brow down
  * on its way. Its nose-sneer scores read zero on every test photo, snarls
  * included, and are not used.
+ *
+ * Brow-down is the only reading that follows a scowl. Distances between the
+ * brow, eye and nose landmarks were tried as a second one, and ordinary head
+ * movement set them off many times more often than it does brow-down. On
+ * some faces brow-down stays flat through a clear scowl, and for those this
+ * rule has nothing to go on.
  */
 export function angryScore(s: ExpressionScores): number {
-  const brows = ramp(s.browDown, BROW_DOWN_START, BROW_DOWN_FULL) + 0.4 * s.mouthPress
+  const lowered = s.fromRest
+    ? ramp(s.browDown, BROW_DOWN_START_FROM_REST, BROW_DOWN_FULL_FROM_REST)
+    : ramp(s.browDown, BROW_DOWN_START, BROW_DOWN_FULL)
+  const brows = lowered + 0.4 * s.mouthPress
   const noSmile = 1 - ramp(s.smile, 0.15, 0.4)
   return clamp01(brows * noSmile - winkScore(s))
 }
