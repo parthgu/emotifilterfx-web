@@ -11,7 +11,7 @@ is showing. The code is in `src/debug.ts`.
 | On the face | A dot on each of the 478 landmarks, with lines along the face outline, eyes, brows and lips and a ring on each iris. |
 | Expressions | The smoothed score of each expression for the first face, in the order they take priority. |
 | Measurements | The fifteen readings the scores are worked out from. |
-| Frame rate | Frames drawn per second, how many pictures a second the tracker is given and how long it takes over each, the number of faces, and the picture's size. |
+| Performance | Frames drawn per second, how many pictures a second the tracker is given and how long it takes over each, the number of faces, and the picture's size. |
 
 ### On the face
 
@@ -43,20 +43,31 @@ row:
 | `rest` | The resting value, also shown as a tick on the bar. |
 | `used` | What the rules are given. |
 
-### Frame rate
+### Performance
 
-A photo is tracked for its first few frames and then reads `tracking idle`.
+A photo is tracked for its first few frames, and then Tracking reads `Idle`.
+
+### Folding the panel
+
+The panel's header folds it down to one line that shows the frame rate and the time the
+tracker takes over each picture. Press it again to open the panel.
 
 ## Good to know
 
 - The marks are drawn on a layer over the picture, not on it. A photo or video saved
   with the view on comes out the same as with it off.
-- On a small picture the panel shrinks and starts with the measurements closed. On a
-  short, wide one it shows the expressions and scrolls for the rest.
+- The panel sits in the top right corner of the picture, under the Debug button. On a
+  narrower picture it starts below the status label, and during calibration it moves to
+  the bottom corner, out of the card's way.
+- On a small picture the panel is tighter and starts folded, with the measurements
+  closed. It scrolls for whatever does not fit.
 - On a phone-sized screen the camera's picture fills the screen, and the panel moves out
-  of the way of the controls. Held upright, it sits on top of the filter picker and is as
-  wide as it. On its side, it has the top left corner of the picture. The hint gives up
-  its place while the view is on.
+  of the way of the face and the controls. Held upright, it sits on top of the filter
+  picker, as wide as it, with its header at the bottom, and opens upward. On its side,
+  it has the top left corner of the picture. The hint gives up its place while the view
+  is on.
+- Whether the panel is folded is kept under `facey.debug.collapsed`. Until it has been
+  folded or opened by hand, it follows the picture's size.
 - The choice is kept in this browser, in `localStorage` under the key
   `facey.debug`, so the view is still on at the next visit.
 - Nothing is built or drawn until the view is first switched on.

@@ -76,6 +76,7 @@ const FOREHEAD = 10
 const POINTS = 478
 
 const STORAGE_KEY = 'facey.debug'
+const COLLAPSED_KEY = 'facey.debug.collapsed'
 
 // Numbers are rewritten a few times a second so they can be read; the bars
 // and the marks on the face move every frame.
@@ -86,7 +87,7 @@ const STATS_INTERVAL_MS = 500
 const COMPACT_WIDTH = 560
 const COMPACT_HEIGHT = 400
 
-const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+const SYSTEM_FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', system-ui, sans-serif"
 const NO_VALUE = '–'
 
 function loadChoice(): boolean {
@@ -105,6 +106,37 @@ function saveChoice(value: boolean): void {
     // Storage is blocked; the choice lasts until the page is closed.
   }
 }
+
+function loadCollapsed(): boolean | null {
+  try {
+    const stored = readStored(COLLAPSED_KEY)
+    return stored === null ? null : stored === '1'
+  } catch {
+    return null
+  }
+}
+
+function saveCollapsed(value: boolean): void {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0')
+  } catch {
+    // Storage is blocked; the choice lasts until the page is closed.
+  }
+}
+
+/** A chevron like the system's, pointing down; CSS turns it. */
+function chevron(): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('class', 'debug-chevron')
+  svg.setAttribute('viewBox', '0 0 10 6')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', 'M1 1l4 4 4-4')
+  svg.append(path)
+  return svg
+}
+
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -210,14 +242,18 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
       EXPRESSIONS.map((e) => [e, style.getPropertyValue(`--${e}`).trim() || '#ffffff']),
     ) as Record<Expression, string>
 
-    const stats = {
-      fps: new Label(el('span', 'debug-fps')),
-      faces: new Label(el('span', '')),
-      size: new Label(el('span', '')),
-      tracking: new Label(el('span', '')),
-    }
-    const statsRow = el('p', 'debug-stats')
-    statsRow.append(stats.fps.root, stats.faces.root, stats.size.root, stats.tracking.root)
+    // The header: always showing, it folds the panel down to itself. While
+    // folded it carries the frame rate and tracking time.
+    const head = el('button', 'debug-head')
+    head.type = 'button'
+    head.setAttribute('aria-controls', 'debug-body')
+    const summary = new Label(el('span', 'debug-summary'))
+    head.append(el('span', 'debug-title', 'Debug'), summary.root, chevron())
+
+    const body = el('div', 'debug-body')
+    body.id = 'debug-body'
+    const scroll = el('div', 'debug-scroll')
+    body.append(scroll)
 
     // The expressions, in the order they take priority over one another.
     const expressionList = el('div', 'debug-rows debug-expressions')
@@ -229,7 +265,7 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
       bar.mark('off', RULES[expression].off)
       bar.mark('on', RULES[expression].on)
       const value = new Label(el('span', 'debug-value', NO_VALUE))
-      root.append(el('span', 'debug-name', expression), bar.root, value.root)
+      root.append(el('span', 'debug-name', capitalise(expression)), bar.root, value.root)
       expressionList.append(root)
       expressions[expression] = { root, bar, value, state: '' }
     }
@@ -237,12 +273,36 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
     const byHand = el('p', 'debug-note', 'Picker is not on Auto.')
     byHand.hidden = true
 
-    const more = el('button', 'debug-more', 'Measurements')
+    // Frame rate and tracking, as label and value, like a settings list.
+    const statList = el('dl', 'debug-stats')
+    const stat = (name: string) => {
+      const value = new Label(el('dd', ''))
+      statList.append(el('dt', '', name), value.root)
+      return value
+    }
+    const stats = {
+      fps: stat('Frame rate'),
+      tracking: stat('Tracking'),
+      faces: stat('Faces'),
+      size: stat('Picture'),
+      summary,
+    }
+
+    const section = (title: string, ...content: HTMLElement[]) => {
+      const root = el('section', 'debug-section')
+      root.append(el('h3', 'debug-caption', title), ...content)
+      return root
+    }
+
+    const more = el('button', 'debug-more')
     more.type = 'button'
     more.setAttribute('aria-controls', 'debug-measures')
+    more.append(el('span', '', 'Measurements'), chevron())
 
+    const measureFold = el('div', 'debug-fold')
     const measureList = el('div', 'debug-rows debug-measures')
     measureList.id = 'debug-measures'
+    measureFold.append(measureList)
     const columns = el('div', 'debug-row debug-columns')
     columns.append(
       el('span', ''),
@@ -264,13 +324,35 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
       const raw = new Label(el('span', 'debug-value', NO_VALUE))
       const rest = new Label(el('span', 'debug-value debug-rest', NO_VALUE))
       const used = new Label(el('span', 'debug-value debug-used', NO_VALUE))
-      root.append(el('span', 'debug-name', name), bar.root, raw.root, rest.root, used.root)
+      root.append(el('span', 'debug-name', capitalise(name)), bar.root, raw.root, rest.root, used.root)
       measureList.append(root)
       measures[measure] = { bar, restMark, raw, rest, used }
     }
 
-    panel.append(statsRow, expressionList, byHand, more, measureList)
-    return { overlay, ctx, tones, stats, expressions, byHand, more, measureList, measures }
+    const measureSection = el('section', 'debug-section debug-section-measures')
+    measureSection.append(more, measureFold)
+    scroll.append(
+      section('Expressions', expressionList, byHand),
+      section('Performance', statList),
+      measureSection,
+    )
+    panel.append(head, body)
+    return {
+      overlay,
+      ctx,
+      tones,
+      stats,
+      head,
+      body,
+      scroll,
+      measureSection,
+      expressions,
+      byHand,
+      more,
+      measureFold,
+      measureList,
+      measures,
+    }
   }
 
   // ---------- The panel's size ----------
@@ -283,24 +365,76 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
   /** Canvas pixels per CSS pixel on the overlay. */
   let unit = 1
 
+  /**
+   * Whether the panel is folded down to its header: null until chosen, which
+   * follows the picture's size, so a phone starts with the face clear. The
+   * choice is kept in this browser like the view itself.
+   */
+  let collapsedChosen = loadCollapsed()
+  let collapsed = false
+
   function showMeasures(): void {
     if (!built) return
     measuresOpen = measuresChosen ?? !compact
     built.more.setAttribute('aria-expanded', String(measuresOpen))
-    built.measureList.hidden = !measuresOpen
+    built.measureFold.toggleAttribute('data-open', measuresOpen)
+    built.measureList.inert = !measuresOpen
+  }
+
+  /**
+   * Brings the measurements into view once they have opened, for a panel too
+   * short to show them under everything else.
+   */
+  function revealMeasures({ scroll, measureSection, measureFold }: NonNullable<typeof built>): void {
+    const reveal = () => {
+      if (!measuresOpen) return
+      const top = measureSection.offsetTop - scroll.offsetTop
+      if (top + measureSection.offsetHeight <= scroll.scrollTop + scroll.clientHeight) return
+      scroll.scrollTo({
+        top,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      })
+    }
+    if (
+      getComputedStyle(measureFold)
+        .transitionDuration.split(',')
+        .every((d) => parseFloat(d) === 0)
+    ) {
+      reveal()
+      return
+    }
+    const done = (event: TransitionEvent) => {
+      if (event.target !== measureFold || event.propertyName !== 'grid-template-rows') return
+      measureFold.removeEventListener('transitionend', done)
+      reveal()
+    }
+    measureFold.addEventListener('transitionend', done)
+  }
+
+  function showCollapsed(): void {
+    if (!built) return
+    collapsed = collapsedChosen ?? compact
+    built.head.setAttribute('aria-expanded', String(!collapsed))
+    panel.toggleAttribute('data-collapsed', collapsed)
+    built.body.inert = collapsed
   }
 
   // Keeps the overlay as sharp as the screen, and picks the panel to fit the
   // picture. Only watching while the view is on.
+  function fitTo(width: number, height: number): void {
+    compact = width < COMPACT_WIDTH || height < COMPACT_HEIGHT
+    panel.toggleAttribute('data-compact', compact)
+    showMeasures()
+    showCollapsed()
+  }
+
   const sizer = new ResizeObserver(([entry]) => {
     if (!built) return
     const { width, height } = entry.contentRect
     unit = window.devicePixelRatio || 1
     built.overlay.width = Math.max(1, Math.round(width * unit))
     built.overlay.height = Math.max(1, Math.round(height * unit))
-    compact = width < COMPACT_WIDTH || height < COMPACT_HEIGHT
-    panel.toggleAttribute('data-compact', compact)
-    showMeasures()
+    fitTo(width, height)
   })
 
   // ---------- Switching on and off ----------
@@ -313,18 +447,60 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
   let trackedMs = 0
   let textAt = -Infinity
 
+  /**
+   * Shows or hides the panel. It grows out of its corner as it appears and
+   * shrinks back into it as it goes, unless motion is reduced.
+   */
+  function showPanel(on: boolean): void {
+    if (on) {
+      delete panel.dataset.leaving
+      panel.hidden = false
+      return
+    }
+    if (panel.hidden || !showing) {
+      delete panel.dataset.leaving
+      panel.hidden = true
+      return
+    }
+    panel.dataset.leaving = ''
+    if (getComputedStyle(panel).animationName === 'none') {
+      delete panel.dataset.leaving
+      panel.hidden = true
+    }
+  }
+
+  panel.addEventListener('animationend', (event) => {
+    if (event.target !== panel || !('leaving' in panel.dataset)) return
+    delete panel.dataset.leaving
+    panel.hidden = true
+  })
+
   function apply(): void {
     button.hidden = !showing
     button.setAttribute('aria-pressed', String(chosen))
     const on = isOn()
     if (on && !built) {
       built = build()
-      built.more.addEventListener('click', () => {
+      const view = built
+      view.more.addEventListener('click', () => {
         measuresChosen = !measuresOpen
         showMeasures()
+        if (measuresOpen) revealMeasures(view)
       })
+      built.head.addEventListener('click', () => {
+        collapsedChosen = !collapsed
+        saveCollapsed(collapsedChosen)
+        showCollapsed()
+      })
+      showCollapsed()
     }
-    panel.hidden = !on
+    // Sized to the picture before it shows, so a phone's panel does not open
+    // and then fold.
+    if (on && built) {
+      const { width, height } = canvas.getBoundingClientRect()
+      if (width > 0) fitTo(width, height)
+    }
+    showPanel(on)
     if (!built) return
     built.overlay.hidden = !on
     sizer.disconnect()
@@ -426,7 +602,7 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
     ctx.arc(x, y, size * 0.85, 0, Math.PI * 2)
     ctx.fillStyle = 'rgba(28, 28, 30, 0.72)'
     ctx.fill()
-    ctx.font = `600 ${size}px ${MONO}`
+    ctx.font = `600 ${size}px ${SYSTEM_FONT}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = '#ffffff'
@@ -437,18 +613,22 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
 
   function showStats(view: NonNullable<typeof built>, frame: DebugFrame, now: number): void {
     const seconds = (now - statsSince) / 1000
-    view.stats.fps.set(`${Math.round(frames / seconds)} fps`)
+    const fps = `${Math.round(frames / seconds)} fps`
+    view.stats.fps.set(fps)
     // A photo is tracked for its first few frames and then left alone.
-    if (trackedCount === 0) view.stats.tracking.set('tracking idle')
-    else {
+    if (trackedCount === 0) {
+      view.stats.tracking.set('Idle')
+      view.stats.summary.set(fps)
+    } else {
       const each = trackedMs / trackedCount
-      view.stats.tracking.set(
-        `tracking ${Math.round(trackedCount / seconds)}/s at ${each.toFixed(each < 10 ? 1 : 0)} ms`,
-      )
+      const ms = `${each.toFixed(each < 10 ? 1 : 0)} ms`
+      view.stats.tracking.set(`${Math.round(trackedCount / seconds)}/s · ${ms}`)
+      view.stats.summary.set(`${fps} · ${ms}`)
     }
+    // The readings are for the first face when there are several.
     const faces = frame.faces.length
-    view.stats.faces.set(faces === 0 ? 'no face' : faces === 1 ? '1 face' : `face 1 of ${faces}`)
-    view.stats.size.set(`${frame.width}×${frame.height}`)
+    view.stats.faces.set(faces === 0 ? 'None' : faces === 1 ? '1' : `${faces} · reading 1`)
+    view.stats.size.set(`${frame.width} × ${frame.height}`)
     statsSince = now
     frames = trackedCount = trackedMs = 0
   }

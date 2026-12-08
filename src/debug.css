@@ -28,56 +28,244 @@
   pointer-events: none;
 }
 
-/* The readings, in the same dark capsule material as the status label. It
-   stops above the filter picker; --picker-reach is set in picker.css. */
+/* ---------- The panel ---------- */
+
+/* The readings, as an inspector in the dark material of the status label:
+   a header that folds the panel down to itself, then grouped sections with
+   names on the left and values on the right. It sits in the top right corner
+   of the picture, under the Debug button that opens it; portrait layouts
+   place it below. The picture is a container, so the panel can size itself
+   by it. */
+.frame {
+  container: picture / inline-size;
+}
+
 #debug-panel {
-  --bar: 80px;
-  --quiet: rgba(255, 255, 255, 0.6);
-  --rule: rgba(255, 255, 255, 0.14);
+  /* Colours over a dark material, after the system's label colours. */
+  --label: rgba(255, 255, 255, 0.92);
+  --quiet: rgba(235, 235, 245, 0.6);
+  --faint: rgba(235, 235, 245, 0.32);
+  --rule: rgba(255, 255, 255, 0.12);
+  --track: rgba(255, 255, 255, 0.16);
+  /* iOS's sheet curve: quick to move, slow to settle. */
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --edge: 14px;
+  --open-width: min(300px, 100cqw - 2 * var(--edge));
+  --closed-width: min(212px, var(--open-width));
+  --bar: 56px;
+  --pad: 12px;
+  /* The chevron points the way the panel will go when the header is pressed. */
+  --chevron-open: 180deg;
+  --chevron-closed: 0deg;
   position: absolute;
-  left: 14px;
-  bottom: calc(var(--picker-reach, 6px) + 8px);
-  max-height: calc(100% - var(--picker-reach, 6px) - 22px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
-  padding: 10px 12px;
-  border-radius: 12px;
+  top: var(--edge);
+  right: var(--edge);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: var(--open-width);
+  max-height: calc(100% - var(--edge) - var(--picker-reach, 6px) - 8px);
+  overflow: hidden;
+  border-radius: 14px;
   background: rgba(28, 28, 30, 0.72);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
-  color: #ffffff;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.7;
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 10px 30px -8px rgba(0, 0, 0, 0.35),
+    0 1px 3px rgba(0, 0, 0, 0.18);
+  color: var(--label);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  transform-origin: top right;
+  transition: width 420ms var(--spring);
+  animation: debug-in 320ms var(--spring) both;
 }
 
-/* Frame rate and tracking, wrapped to whatever width the rows below take. */
-.debug-stats {
-  width: 0;
-  min-width: 100%;
-  margin: 0 0 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--rule);
+#debug-panel[data-collapsed] {
+  width: var(--closed-width);
+}
+
+#debug-panel[data-leaving] {
+  pointer-events: none;
+  animation: debug-out 200ms var(--ease) both;
+}
+
+@keyframes debug-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes debug-out {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/* On a picture too narrow to keep the corner clear of the status label, the
+   panel starts under it. */
+@container picture (max-width: 820px) {
+  #debug-panel {
+    top: 56px;
+    max-height: calc(100% - 56px - var(--picker-reach, 6px) - 8px);
+  }
+}
+
+/* During calibration the card has the top of the picture and the picker is
+   away, so the panel moves to the bottom corner. */
+.frame[data-calibrating] #debug-panel {
+  top: auto;
+  bottom: var(--edge);
+  max-height: calc(100% - var(--edge) - var(--card-reach, 100px));
+  transform-origin: bottom right;
+}
+
+/* ---------- The header ---------- */
+
+.debug-head {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  column-gap: 1.5ch;
-  color: var(--quiet);
-  line-height: 1.5;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--pad);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.debug-fps {
-  color: #ffffff;
+.debug-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The frame rate and tracking time, only while folded: open, the panel lists them. */
+.debug-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--quiet);
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
+}
+
+#debug-panel[data-collapsed] .debug-summary {
+  opacity: 1;
+  transition-delay: 120ms;
+}
+
+.debug-chevron {
+  flex: none;
+  width: 10px;
+  height: 6px;
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 420ms var(--spring);
+}
+
+.debug-head .debug-chevron {
+  transform: rotate(var(--chevron-open));
+}
+
+#debug-panel[data-collapsed] .debug-head .debug-chevron {
+  transform: rotate(var(--chevron-closed));
+}
+
+@media (hover: hover) {
+  .debug-head:hover .debug-chevron,
+  .debug-more:hover .debug-chevron {
+    stroke: var(--label);
+  }
+
+  .debug-more:hover {
+    color: var(--label);
+  }
+}
+
+/* White and drawn inside, like the picker's: the accent blue is hard to see
+   over a picture. */
+.debug-head:focus-visible,
+.debug-more:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+/* ---------- The body ---------- */
+
+/* Folds to nothing and back: the one row of its grid goes between none of
+   its height and all of it. */
+.debug-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 420ms var(--spring),
+    opacity 300ms var(--ease);
+}
+
+#debug-panel[data-collapsed] .debug-body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+/* The sections keep the open width while the panel narrows around them, so
+   nothing reflows as it folds. */
+.debug-scroll {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
+#debug-panel[data-collapsed] .debug-scroll {
+  overflow-y: hidden;
+}
+
+.debug-section {
+  width: var(--open-width);
+  padding: 8px var(--pad) 10px;
+  border-top: 0.5px solid var(--rule);
+}
+
+.debug-caption {
+  margin: 0 0 5px;
+  color: var(--quiet);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0;
 }
 
 /* One grid per list; each row's cells are placed straight into it, so the
    bars and numbers line up down the list. */
 .debug-rows {
   display: grid;
-  grid-template-columns: max-content minmax(var(--bar), 1fr) 5ch;
+  grid-template-columns: max-content minmax(var(--bar), 1fr) 4.5ch;
   align-items: center;
   column-gap: 10px;
+  row-gap: 4px;
 }
 
 .debug-row {
@@ -85,7 +273,7 @@
 }
 
 .debug-name {
-  color: var(--quiet);
+  color: var(--label);
 }
 
 .debug-value {
@@ -96,14 +284,14 @@
   position: relative;
   height: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--track);
 }
 
 .debug-bar i {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.88);
   transform: scaleX(0);
   transform-origin: left;
 }
@@ -114,22 +302,19 @@
   position: absolute;
   top: -3px;
   bottom: -3px;
-  width: 1px;
-  margin-left: -0.5px;
-  background: #ffffff;
+  width: 1.5px;
+  margin-left: -0.75px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.85);
 }
 
 .debug-bar b.off {
   top: -2px;
   bottom: -2px;
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 /* --- Expressions --- */
-
-.debug-expressions {
-  grid-template-columns: max-content minmax(var(--bar), 1fr) 4ch;
-}
 
 .debug-row[data-expression='happy'] {
   --tone: var(--happy);
@@ -155,16 +340,26 @@
   --tone: var(--kiss);
 }
 
+.debug-expressions .debug-name {
+  color: var(--quiet);
+  transition: color 200ms var(--ease);
+}
+
 /* The mark before each name: filled in the expression's colour while its
-   filter is on, a ring while its score is past the threshold but waiting. */
+   filter is on, a ring while its score is past the threshold but waiting,
+   and a faint ring otherwise, so the names stay in line. */
 .debug-expressions .debug-name::before {
   content: '';
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   margin-right: 7px;
   border-radius: 50%;
-  vertical-align: 1px;
+  vertical-align: 0.5px;
+  box-shadow: inset 0 0 0 1px var(--faint);
+  transition:
+    background-color 200ms var(--ease),
+    box-shadow 200ms var(--ease);
 }
 
 .debug-row[data-state='over'] .debug-name::before {
@@ -173,73 +368,114 @@
 
 .debug-row[data-state='on'] .debug-name::before {
   background: var(--tone);
+  box-shadow: none;
 }
 
-.debug-row[data-state='on'] .debug-name {
-  color: #ffffff;
+.debug-row[data-state='on'] .debug-name,
+.debug-row[data-state='over'] .debug-name {
+  color: var(--label);
 }
 
 .debug-row[data-state='on'] .debug-bar i {
   background: var(--tone);
 }
 
-.debug-note {
-  width: 0;
-  min-width: 100%;
-  margin: 4px 0 0;
+.debug-expressions .debug-value {
   color: var(--quiet);
-  line-height: 1.4;
+}
+
+.debug-row[data-state='on'] .debug-value {
+  color: var(--label);
+}
+
+.debug-note {
+  margin: 6px 0 0;
+  color: var(--quiet);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* --- Performance --- */
+
+.debug-stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  row-gap: 4px;
+  column-gap: 12px;
+  margin: 0;
+}
+
+.debug-stats dt {
+  color: var(--quiet);
+}
+
+.debug-stats dd {
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* --- Measurements --- */
 
+.debug-section-measures {
+  padding-block: 0;
+}
+
+/* A disclosure row: the heading of the section, and the way to open it. */
 .debug-more {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  margin: 6px 0 0;
-  padding: 5px 0 0;
+  width: calc(100% + 2 * var(--pad));
+  min-height: 34px;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 0 var(--pad);
   border: 0;
-  border-top: 1px solid var(--rule);
   background: none;
   color: var(--quiet);
   font: inherit;
+  font-size: 11px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.debug-more:hover {
-  color: #ffffff;
+.debug-more .debug-chevron {
+  transform: rotate(0deg);
 }
 
-/* White and drawn inside, like the picker's: the accent blue is hard to see
-   over a picture. */
-.debug-more:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-  border-radius: 2px;
+.debug-more[aria-expanded='true'] .debug-chevron {
+  transform: rotate(180deg);
 }
 
-/* A chevron: down when there is more to open, up when it is open. */
-.debug-more::after {
-  content: '';
-  width: 5px;
-  height: 5px;
-  margin: 0 2px 2px 12px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg);
+.debug-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 420ms var(--spring),
+    opacity 250ms var(--ease);
 }
 
-.debug-more[aria-expanded='true']::after {
-  margin-bottom: -3px;
-  transform: rotate(225deg);
+.debug-fold[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
 }
 
 .debug-measures {
-  margin-top: 2px;
+  min-height: 0;
+  overflow: hidden;
+  grid-template-columns: max-content minmax(var(--bar), 1fr) 5ch;
+}
+
+.debug-fold[data-open] .debug-measures {
+  padding-bottom: 10px;
+}
+
+.debug-measures .debug-name {
+  color: var(--quiet);
 }
 
 /* The resting value and the change from it only mean something with a
@@ -253,6 +489,7 @@
 
 .debug-measures[data-rest] {
   grid-template-columns: max-content minmax(var(--bar), 1fr) 5ch 5ch 5ch;
+  column-gap: 8px;
 }
 
 .debug-measures[data-rest] .debug-rest,
@@ -265,49 +502,71 @@
   display: contents;
 }
 
-.debug-columns,
+.debug-columns .debug-value {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
 .debug-measures .debug-rest {
   color: var(--quiet);
 }
 
 /* --- A small picture: a phone, or a short window --- */
 
-/* The panel shrinks, keeps clear of the status label at the top (51px: the
-   label and a gap), and starts with the measurements closed. Set from
-   debug.ts, which knows the picture's size. */
+/* Tighter, and the measurements start closed. Set from debug.ts, which knows
+   the picture's size. */
 #debug-panel[data-compact] {
-  --bar: 44px;
-  left: 10px;
-  max-height: calc(100% - var(--picker-reach, 6px) - 8px - 51px);
-  padding: 6px 10px;
-  font-size: 10px;
-  line-height: 1.5;
-  display: flex;
-  flex-direction: column;
-}
-
-/* The expressions come first, so they are what shows when a short, wide
-   picture leaves room for little else. The rest is a scroll away. */
-#debug-panel[data-compact] .debug-stats {
-  order: 1;
-  margin: 5px 0 0;
-  padding: 5px 0 0;
-  border-top: 1px solid var(--rule);
-  border-bottom: 0;
-}
-
-#debug-panel[data-compact] .debug-more,
-#debug-panel[data-compact] .debug-measures {
-  order: 2;
+  --open-width: min(264px, 100cqw - 2 * var(--edge));
+  --bar: 40px;
+  --pad: 10px;
+  font-size: 11px;
+  line-height: 15px;
 }
 
 #debug-panel[data-compact] .debug-rows {
   column-gap: 8px;
+  row-gap: 3px;
+}
+
+/* The groups are told apart by their hairlines alone, and frame rate and
+   tracking pair up two to a line, so the open panel stays low. */
+#debug-panel[data-compact] .debug-section {
+  padding-block: 7px 8px;
+}
+
+#debug-panel[data-compact] .debug-section:not(.debug-section-measures) .debug-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#debug-panel[data-compact] .debug-stats {
+  grid-template-columns: auto 1fr auto 1fr;
+  justify-content: stretch;
+  row-gap: 3px;
+  column-gap: 8px;
+}
+
+#debug-panel[data-compact] .debug-stats dd:nth-of-type(odd) {
+  padding-right: 8px;
+}
+
+#debug-panel[data-compact] .debug-section-measures {
+  padding-block: 0;
 }
 
 #debug-panel[data-compact] .debug-more {
-  margin-top: 5px;
-  padding: 7px 0 3px;
+  min-height: 30px;
+}
+
+#debug-panel[data-compact] .debug-head {
+  min-height: 34px;
 }
 
 /* No room for three columns of numbers; the tick on the bar still shows rest. */
@@ -317,6 +576,104 @@
 
 #debug-panel[data-compact] .debug-measures[data-rest] .debug-rest {
   display: none;
+}
+
+/* ---------- Phone-sized camera layouts; see portrait.css ---------- */
+
+/* Held upright: the face fills the upper part of the picture, so the panel
+   sits low, on top of the filter picker and as wide as it, and grows upward
+   from there. Its header is at the bottom, by the controls, and stays put as
+   it opens and folds. */
+body[data-picture='tall'] #debug-panel {
+  --edge: 10px;
+  --open-width: calc(100cqw - 2 * var(--edge));
+  --closed-width: var(--open-width);
+  --foot: calc(var(--picker-edge) + var(--picker-height) + 8px);
+  --chevron-open: 0deg;
+  --chevron-closed: 180deg;
+  top: auto;
+  right: var(--edge);
+  bottom: var(--foot);
+  max-height: calc(100% - var(--foot) - var(--label-reach));
+  flex-direction: column-reverse;
+  border-radius: 16px;
+  transform-origin: bottom center;
+}
+
+body[data-picture='tall'] #debug-panel .debug-section:first-child {
+  border-top: 0;
+}
+
+body[data-picture='tall'] #debug-panel .debug-body {
+  border-bottom: 0.5px solid var(--rule);
+}
+
+body[data-picture='tall'] #debug-panel[data-collapsed] .debug-body {
+  border-bottom-color: transparent;
+}
+
+/* Room for all three columns of numbers again, except on the narrowest
+   phones. */
+@media (min-width: 360px) {
+  body[data-picture='tall'] #debug-panel .debug-measures[data-rest] {
+    grid-template-columns: max-content minmax(var(--bar), 1fr) 5ch 5ch 5ch;
+  }
+
+  body[data-picture='tall'] #debug-panel .debug-measures[data-rest] .debug-rest {
+    display: block;
+  }
+}
+
+/* During calibration the picker is away, and the panel takes its place. */
+body[data-picture='tall'] .frame[data-calibrating] #debug-panel {
+  bottom: var(--picker-edge);
+  max-height: calc(100% - var(--picker-edge) - var(--card-reach));
+  transform-origin: bottom center;
+}
+
+/* On its side: the shutter's column has the right-hand edge, so the panel
+   takes the top left corner, beside the face, and stops above the picker.
+   --debug-width is set in portrait.css, which moves the status label clear
+   of it. */
+body[data-picture='side'] #debug-panel {
+  --edge: 10px;
+  --open-width: var(--debug-width);
+  --closed-width: var(--debug-width);
+  /* Bars give way first, so two columns of numbers fit beside the names. */
+  --bar: 28px;
+  top: var(--edge);
+  right: auto;
+  left: var(--edge);
+  max-height: calc(100% - var(--edge) - var(--picker-edge) - var(--picker-height) - 8px);
+  transform-origin: top left;
+}
+
+/* Too narrow to pair frame rate and tracking up. */
+body[data-picture='side'] #debug-panel .debug-stats {
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+}
+
+body[data-picture='side'] #debug-panel .debug-stats dd:nth-of-type(odd) {
+  padding-right: 0;
+}
+
+/* During calibration the card has the top of the picture, so the panel
+   moves to the bottom, where the picker was. */
+body[data-picture='side'] .frame[data-calibrating] #debug-panel {
+  top: auto;
+  bottom: var(--edge);
+  max-height: calc(100% - var(--edge) - var(--card-reach));
+  transform-origin: bottom left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #debug-panel,
+  #debug-panel *,
+  #debug-panel[data-leaving] {
+    animation: none;
+    transition: none;
+  }
 }
 
 /* Narrow phones: with three actions beside the wordmark the bar is a few

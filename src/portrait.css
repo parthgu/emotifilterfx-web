@@ -137,14 +137,9 @@ body[data-picture] .stage .hint {
 
 /* ---------- The debug panel ---------- */
 
-/* The panel is placed for each layout below. Either way it needs the room
-   the hint has, and says more than the hint does, so the hint is away while
-   the debug view is on. */
-body[data-picture] #debug-panel {
-  left: 10px;
-  border-radius: 16px;
-}
-
+/* The panel is placed for each layout in debug.css. Either way it needs the
+   room the hint has, and says more than the hint does, so the hint is away
+   while the debug view is on. */
 body[data-picture] .frame:has(#debug-panel:not([hidden])) ~ .hint {
   visibility: hidden;
 }
@@ -203,77 +198,6 @@ body[data-picture='tall'] .frame[data-calibrating] ~ .hint {
 /* The introduction sits in the part of the picture above that. */
 body[data-picture='tall'] .calibration-intro {
   padding-bottom: calc(var(--controls-reach) + 60px);
-}
-
-/* The debug panel sits on top of the picker and is as wide as it, at the
-   size it has on a large picture. That leaves the upper part of the picture,
-   where the face is, clear for the marks. The expressions come first. Under
-   them, on one line, are the frame rate and tracking on the left and the way
-   into the measurements on the right. */
-body[data-picture='tall'] #debug-panel {
-  --bar: 44px;
-  --foot: calc(var(--picker-edge) + var(--picker-height) + 8px);
-  right: 10px;
-  bottom: var(--foot);
-  max-height: calc(100% - var(--foot) - var(--label-reach));
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: start;
-  padding: 8px 12px;
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-body[data-picture='tall'] #debug-panel .debug-expressions,
-body[data-picture='tall'] #debug-panel .debug-note,
-body[data-picture='tall'] #debug-panel .debug-measures {
-  grid-column: 1 / -1;
-}
-
-body[data-picture='tall'] #debug-panel .debug-rows {
-  column-gap: 10px;
-}
-
-body[data-picture='tall'] #debug-panel .debug-stats,
-body[data-picture='tall'] #debug-panel .debug-more {
-  order: 1;
-  margin: 6px 0 0;
-  border-top: 1px solid var(--rule);
-  border-bottom: 0;
-}
-
-body[data-picture='tall'] #debug-panel .debug-stats {
-  padding: 6px 12px 0 0;
-}
-
-body[data-picture='tall'] #debug-panel .debug-more {
-  width: auto;
-  padding: 6px 0 0;
-}
-
-body[data-picture='tall'] #debug-panel .debug-measures {
-  order: 2;
-  margin-top: 6px;
-  padding-top: 4px;
-  border-top: 1px solid var(--rule);
-}
-
-/* During calibration the picker is away, and the panel takes its place. */
-body[data-picture='tall'] .frame[data-calibrating] #debug-panel {
-  bottom: var(--picker-edge);
-  max-height: calc(100% - var(--picker-edge) - var(--card-reach));
-}
-
-/* Room for all three columns of numbers again, except on the narrowest
-   phones. */
-@media (min-width: 360px) {
-  body[data-picture='tall'] #debug-panel .debug-measures[data-rest] {
-    grid-template-columns: max-content minmax(var(--bar), 1fr) 5ch 5ch 5ch;
-  }
-
-  body[data-picture='tall'] #debug-panel .debug-measures[data-rest] .debug-rest {
-    display: block;
-  }
 }
 
 /* The capture stack: beside the shutter and level with it, in the corner of
@@ -383,7 +307,8 @@ body[data-picture='side'] .frame {
   /* How far down the picture the calibration card reaches. It is one line
      on a picture this short. */
   --card-reach: 62px;
-  --debug-width: max(171px, min(200px, 36%));
+  /* The debug panel's width, in the top left corner; see debug.css. */
+  --debug-width: max(200px, min(232px, 38cqw));
 }
 
 /* Centred like the status label, and kept out of the column on the right
@@ -415,28 +340,10 @@ body[data-picture='side'] .frame:has(.calibration-intro:not([hidden])) ~ .captur
   visibility: hidden;
 }
 
-/* The debug panel has the top left corner, beside the face, which is in the
-   middle of a wide picture. It is never narrower than its rows need, and
-   stops above the picker. */
-body[data-picture='side'] #debug-panel {
-  top: 10px;
-  bottom: auto;
-  width: var(--debug-width);
-  max-height: calc(100% - 10px - var(--picker-edge) - var(--picker-height) - 8px);
-}
-
 /* The status label moves to the middle of what the panel leaves, between it
    and the shutter's column. */
 body[data-picture='side'] .frame:has(#debug-panel:not([hidden])) .capsule {
   left: calc((100% + 10px + var(--debug-width) - var(--column-reach)) / 2);
-}
-
-/* During calibration the card has the top of the picture, so the panel
-   moves to the bottom, where the picker was. */
-body[data-picture='side'] .frame[data-calibrating] #debug-panel {
-  top: auto;
-  bottom: 10px;
-  max-height: calc(100% - 10px - var(--card-reach));
 }
 
 /* A picture tall enough for the full calibration card. */
