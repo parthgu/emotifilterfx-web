@@ -25,8 +25,16 @@ const status = document.querySelector<HTMLElement>('#status')!
 const capsuleLabel = document.querySelector<HTMLElement>('#capsule-label')!
 const hint = document.querySelector<HTMLElement>('#hint')!
 const debugPanel = document.querySelector<HTMLElement>('#debug-panel')!
+const captureControls = document.querySelector<HTMLElement>('#capture')!
 const capture = setupCapture(canvas)
-const calibration = setupCalibration()
+// While the calibration step is up there are no filters to capture, so a
+// recording ends and the shutter waits. Expressions are read from scratch on
+// both sides of it: nothing carries over from before the resting face changed.
+const calibration = setupCalibration((active) => {
+  if (active) capture.stop()
+  captureControls.inert = active
+  emotions = Array.from({ length: MAX_FACES }, () => new EmotionTracker())
+})
 
 // URL options for development: ?debug=1 opens the debug view (the D key
 // toggles it), and ?force= with an expression name (happy, sad, surprised,
@@ -223,6 +231,7 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
     ctx.drawImage(from.image, 0, 0, width, height)
 
     const faces = result?.faceLandmarks ?? []
+    const calibrating = calibration.active
     let firstScores: ExpressionScores | null = null
     for (let i = 0; i < MAX_FACES; i++) {
       const landmarks = faces[i]
@@ -233,10 +242,14 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
       }
       const scores = readScores(blendshapes, landmarks, width, height)
       if (i === 0) firstScores = scores
-      emotions[i].update(calibration.adjust(scores), dt, picker.forced())
+      // The calibration step comes before any expression is read or any
+      // filter drawn, one chosen by hand included.
+      if (!calibrating) {
+        emotions[i].update(calibration.adjust(scores), dt, picker.forced())
 
-      const geometry = faceGeometry(landmarks, width, height)
-      drawFilters(ctx, geometry, emotions[i], seconds, height)
+        const geometry = faceGeometry(landmarks, width, height)
+        drawFilters(ctx, geometry, emotions[i], seconds, height)
+      }
 
       if (debug) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.75)'
@@ -249,8 +262,13 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
 
     // Calibration borrows the capsule and the hint while it measures and
     // reports; clearing `shownReadout` has them rewritten when it is done.
-    if (calibration.frame(firstScores, dt)) shownReadout = null
-    else showReadout(faces.length > 0 ? emotions[0].emotion : 'none')
+    const readout = faces.length > 0 && !calibrating ? emotions[0].emotion : 'none'
+    if (calibration.frame(firstScores, faces.length, dt)) {
+      shownReadout = null
+      document.body.dataset.emotion = readout
+    } else {
+      showReadout(readout)
+    }
     picker.showLevels(faces.length > 0 ? emotions[0] : null)
     if (debug) showDebug(faces.length > 0 ? emotions[0] : null, firstScores, calibration.baseline)
   }
@@ -270,6 +288,10 @@ const READOUT: Record<Readout, { label: string; hint: string }> = {
   wink: { label: 'Wink', hint: 'Sparkles on. Wink again for more.' },
 }
 
+// Tears on a relaxed face are what calibration is for, so the camera's hint
+// points there while it has no resting face to go by.
+const UNCALIBRATED_SAD_HINT = 'Tears on. Not frowning? Press Calibrate in the top bar.'
+
 let shownReadout: Readout | null = null
 let shownChoice: Choice | null = null
 
@@ -287,7 +309,11 @@ function showReadout(readout: Readout): void {
   // A filter chosen by hand has its own wording; in Auto it reads as before.
   const chosen = picker.readout(readout)
   capsuleLabel.textContent = chosen?.label ?? READOUT[readout].label
-  hint.textContent = chosen?.hint ?? source?.hints?.[readout] ?? READOUT[readout].hint
+  const uncalibratedSad = readout === 'sad' && source?.kind === 'camera' && !calibration.baseline
+  hint.textContent =
+    chosen?.hint ??
+    source?.hints?.[readout] ??
+    (uncalibratedSad ? UNCALIBRATED_SAD_HINT : READOUT[readout].hint)
 }
 
 /**

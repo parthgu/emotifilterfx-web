@@ -2,20 +2,14 @@
 
 /* The quiet second action under the Start camera button. */
 .file-action {
+  --pad-x: 16px;
   margin-top: 10px;
   min-height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
+  padding-block: 0;
   /* Keeps the focus ring clear of the button above. */
   outline-offset: 0;
   font-size: 17px;
   letter-spacing: -0.01em;
-}
-
-.file-action:disabled {
-  opacity: 0.45;
-  cursor: default;
-  text-decoration: none;
 }
 
 /* With the link above it, the status line needs less room of its own. */
