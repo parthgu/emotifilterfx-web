@@ -80,8 +80,11 @@ turned on in the system settings it fades in on the stack instead.
 - Pressing a capture shows it larger, where a video plays. From there you can **Save**
   it (a download), **Share** it (the system share sheet, in browsers that can share
   files) or **Delete** it, which asks first.
-- **Save all** downloads every capture not yet saved. A browser may ask before it lets
-  a page save several files.
+- **Save all** downloads every capture not yet saved, together in one zip file named
+  like `facey-2026-12-07-153012.zip`. With only one left to save, it downloads that
+  capture as it is.
+- Pressing and holding a capture starts selecting, to **Save** or **Delete** several at
+  once. Saving them works the same way: one on its own, several in one zip.
 
 Captures are held in the tab's memory and nowhere else. Nothing is written to the device
 until you save it, and nothing is uploaded.
