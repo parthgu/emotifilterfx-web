@@ -9,10 +9,12 @@
   --accent-hover: #0077ed;
   /* The Stop button in the navigation bar: Apple's system red. */
   --stop: #ff3b30;
-  /* The Debug button: Apple's system yellow. On a light page that is #ffcc00,
-     which cannot be read as text, so here it is darkened until it can be
-     (4.6 to 1 on --page). */
-  --debug: #876c00;
+  /* The Debug button: Apple's system yellow, which fills it while the view is
+     on. That yellow cannot be read as text on a light page, so the label of
+     the button while off is the same yellow darkened until it can be (4.6 to
+     1 on --page). */
+  --debug: #ffcc00;
+  --debug-text: #876c00;
   --frame-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);
 
   /* Status colours, tuned to read on the dark capsule over video. */
@@ -43,6 +45,7 @@
     --accent-hover: #2b95ff;
     --stop: #ff453a;
     --debug: #ffd60a;
+    --debug-text: var(--debug);
     --frame-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
   }
 }
@@ -97,16 +100,24 @@ body[data-mode='camera'] .nav {
   letter-spacing: -0.015em;
   /* Everything after the wordmark sits together on the right. */
   margin-right: auto;
+  /* If a screen is ever too narrow for the bar, the wordmark gives way and
+     the page does not scroll sideways. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A ghost button: only a label at rest, with a soft fill behind it when
-   hovered or pressed. --tone is the colour of its label. The fills are mixed
-   from it, and so is the label over a fill, which is deepened on a light page
-   and lightened on a dark one to stay easy to read. */
+   hovered or pressed. --tone is the colour of its label and --wash the colour
+   its fills are mixed from, the same unless a button says otherwise. The
+   label over a fill is deepened on a light page and lightened on a dark one
+   to stay easy to read. */
 .text-button {
   --tone: var(--accent);
-  --ghost-hover: color-mix(in srgb, var(--tone) 10%, transparent);
-  --ghost-active: color-mix(in srgb, var(--tone) 18%, transparent);
+  --wash: var(--tone);
+  --ghost-hover: color-mix(in srgb, var(--wash) 10%, transparent);
+  --ghost-active: color-mix(in srgb, var(--wash) 18%, transparent);
   --ghost-label: color-mix(in srgb, var(--tone) 80%, #000000);
   --pad-x: 12px;
   padding: 7px var(--pad-x);
@@ -125,8 +136,8 @@ body[data-mode='camera'] .nav {
 
 @media (prefers-color-scheme: dark) {
   .text-button {
-    --ghost-hover: color-mix(in srgb, var(--tone) 20%, transparent);
-    --ghost-active: color-mix(in srgb, var(--tone) 32%, transparent);
+    --ghost-hover: color-mix(in srgb, var(--wash) 20%, transparent);
+    --ghost-active: color-mix(in srgb, var(--wash) 32%, transparent);
     --ghost-label: color-mix(in srgb, var(--tone) 86%, #ffffff);
   }
 }
@@ -152,20 +163,67 @@ body[data-mode='camera'] .nav {
   cursor: default;
 }
 
+/* The bar follows the navigation bar under the menu on Apple's product pages:
+   quiet labels in the text colour at four fifths strength, and one small
+   filled pill for the action that matters. The fills under the labels are
+   grey whatever colour a label is. */
 .nav .text-button {
+  --tone: color-mix(in srgb, var(--text) 80%, transparent);
+  --wash: color-mix(in srgb, var(--text) 80%, transparent);
+  --ghost-label: var(--text);
   white-space: nowrap;
-}
-
-/* It ends what is showing, so it is red, as an action that ends something is
-   on Apple's platforms. It reads "Stop" for the camera and "Close" for a file. */
-#stop {
-  --tone: var(--stop);
 }
 
 /* The padding is there for the fill. Pull the last button on show back by
    that much, so its label still ends at the page margin. */
 .nav .text-button:nth-last-child(1 of .text-button:not([hidden])) {
   margin-right: calc(-1 * var(--pad-x));
+}
+
+/* A pill: Stop always, and a button that switches something on (Debug) while
+   it is on. As in Apple's bar its label is two sizes under the labels beside
+   it. --fill is its colour and --fill-label the label's. */
+.nav .text-button:is(#stop, [aria-pressed='true']) {
+  position: relative;
+  margin: 0 8px;
+  padding: 4px 11px;
+  background: var(--fill);
+  color: var(--fill-label);
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+}
+
+/* A pill ends at the page margin itself. */
+.nav .text-button:is(#stop, [aria-pressed='true']):nth-last-child(1 of .text-button:not([hidden])) {
+  margin-right: 0;
+}
+
+/* It is shorter than a finger, so a press just above or below it counts. */
+.nav .text-button:is(#stop, [aria-pressed='true'])::after {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
+}
+
+/* Lighter under the pointer and darker when pressed, as Apple's pill is. */
+@media (hover: hover) {
+  .nav .text-button:is(#stop, [aria-pressed='true']):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fill) 91%, #ffffff);
+    color: var(--fill-label);
+  }
+}
+
+.nav .text-button:is(#stop, [aria-pressed='true']):active:not(:disabled) {
+  background: color-mix(in srgb, var(--fill) 89%, #000000);
+  color: var(--fill-label);
+}
+
+/* Apple's system red, for the action that ends what is showing. It reads
+   "Stop" for the camera and "Close" for a file. */
+#stop {
+  --fill: var(--stop);
+  --fill-label: #ffffff;
 }
 
 main {
@@ -430,6 +488,10 @@ body[data-emotion='wink'] .capsule .dot {
     --pad-x: 8px;
     /* Keeps the focus ring off the label next door. */
     outline-offset: 1px;
+  }
+
+  .nav .text-button:is(#stop, [aria-pressed='true']) {
+    margin-inline: 4px;
   }
 }
 

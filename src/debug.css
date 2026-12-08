@@ -3,23 +3,15 @@
 /* Switched on with the Debug button in the navigation bar, or the D key.
    Colours come from style.css. */
 
-/* The button is a ghost button like its neighbours in the navigation bar,
-   and style.css lays the bar out. Its label is yellow whether the view is
-   off or on. */
+/* The button is yellow. Off, it is a label like its neighbours in the
+   navigation bar, in yellow. On, it is a yellow pill with a black label, so
+   the state shows without hovering. style.css lays the bar out and draws the
+   pill. */
 #debug {
-  --tone: var(--debug);
-}
-
-/* While the view is on it keeps the fill a ghost button has when pressed, so
-   the state shows without hovering. */
-#debug[aria-pressed='true'] {
-  background: var(--ghost-active);
-  color: var(--ghost-label);
-}
-
-/* Pressing it to switch the view off lightens the fill, as an answer. */
-#debug[aria-pressed='true']:active {
-  background: var(--ghost-hover);
+  --tone: var(--debug-text);
+  --ghost-label: var(--debug-text);
+  --fill: var(--debug);
+  --fill-label: #000000;
 }
 
 /* The marks on the face. A canvas of its own over the picture, so the marks
@@ -319,15 +311,34 @@
   display: none;
 }
 
-/* The narrowest phones: with three actions beside the wordmark the bar is a
-   few pixels short, so while the picture is showing it gives up some side
-   padding and the buttons some of theirs. */
-@media (max-width: 350px) {
+/* Narrow phones: with three actions beside the wordmark the bar is a few
+   pixels short, so while the picture is showing it gives up some side padding
+   and the buttons some of theirs. */
+@media (max-width: 374px) {
   body[data-mode='camera'] .nav {
     padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   }
 
   body[data-mode='camera'] .nav .text-button {
     --pad-x: 6px;
+  }
+}
+
+/* The narrowest, down to 320px wide: the bar's type also drops a size, to the
+   14px labels and 12px pill of Apple's own bar. */
+@media (max-width: 359px) {
+  .wordmark {
+    font-size: 17px;
+  }
+
+  body[data-mode='camera'] .nav .text-button {
+    --pad-x: 5px;
+    font-size: 14px;
+  }
+
+  body[data-mode='camera'] .nav .text-button:is(#stop, [aria-pressed='true']) {
+    margin-inline: 2px;
+    padding: 3px 8px;
+    font-size: 12px;
   }
 }
