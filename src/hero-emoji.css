@@ -13,8 +13,9 @@
   --emoji-blob-shadow: 0 6px 8px rgba(0, 0, 0, 0.14);
   --emoji-curve: cubic-bezier(0.2, 0.7, 0.2, 1);
   /* Where the pointer is, as a lean in each direction. Set from hero-emoji.ts,
-     as are --headline (how far down the page the headline starts), --button
-     and --button-end (where the Start camera button starts and ends). */
+     as are --headline and --headline-end (how far down the page the headline
+     starts and ends), and --button and --button-end (the same for the Start
+     camera button). */
   --px: 0px;
   --py: 0px;
 
@@ -212,59 +213,76 @@
   }
 }
 
-/* A narrow window has no room at the sides of the headline: four tiles line
-   up above it and two sit either side of "Use a photo or video", ending
-   above the line a status message starts on. */
+/* A narrow window: the tiles are scattered down both sides of the words, each
+   at its own height, not lined up in a row. Two sit above the headline, one
+   beside each of its lines, and one beside each button, the last ending above
+   the line a status message starts on. None sits beside the line under the
+   headline, which on some phones runs the full width. (t3.codes lines four up
+   above its headline here; this is where the layout leaves it.) */
 @media (max-width: 820px) {
   .hero-emoji-mark:nth-child(1) {
-    --x: -12vw;
-    --y: calc(var(--headline) - 94px);
+    --x: -22vw;
+    --y: calc(var(--headline) - 108px);
     --s: 56px;
-    --rot: -4deg;
+    --rot: -6deg;
   }
 
   .hero-emoji-mark:nth-child(2) {
-    --x: 12vw;
-    --y: calc(var(--headline) - 94px);
-    --s: 56px;
-    --rot: 5deg;
+    --x: 27vw;
+    --y: calc(var(--headline) - 88px);
+    --s: 64px;
+    --rot: 7deg;
   }
 
+  /* Beside the headline's second line, the shorter of the two. */
   .hero-emoji-mark:nth-child(3) {
-    --x: -37vw;
-    --y: calc(var(--headline) - 102px);
-    --s: 64px;
+    --x: -39vw;
+    --y: calc(var(--headline-end) - 50px);
+    --s: 56px;
     --rot: -10deg;
   }
 
+  /* Beside its first line. */
   .hero-emoji-mark:nth-child(4) {
-    --x: 37vw;
-    --y: calc(var(--headline) - 102px);
+    --x: 39vw;
+    --y: calc(var(--headline) + 6px);
     --s: 64px;
     --rot: 8deg;
   }
 
+  /* Beside Start camera. */
   .hero-emoji-mark:nth-child(5) {
-    --x: -36vw;
-    --y: calc(var(--button-end) - 6px);
+    --x: -35vw;
+    --y: calc(var(--button) - 12px);
     --s: 64px;
     --rot: -6deg;
   }
 
+  /* Beside "Use a photo or video". */
   .hero-emoji-mark:nth-child(6) {
-    --x: 36vw;
-    --y: calc(var(--button-end) - 6px);
-    --s: 64px;
+    --x: 34vw;
+    --y: calc(var(--button-end) - 2px);
+    --s: 56px;
     --rot: 7deg;
   }
 }
 
+/* On a small phone the headline's first line reaches too near the edge for a
+   tile beside it, so that one drops to the second line as well. */
+@media (max-width: 380px) {
+  .hero-emoji-mark:nth-child(4) {
+    --y: calc(var(--headline-end) - 44px);
+    --s: 56px;
+  }
+}
+
 @media (max-width: 340px) {
-  .hero-emoji-mark:nth-child(1),
-  .hero-emoji-mark:nth-child(2),
-  .hero-emoji-mark:nth-child(5),
-  .hero-emoji-mark:nth-child(6) {
+  .hero-emoji-mark {
     --s: 48px;
+  }
+
+  .hero-emoji-mark:nth-child(6) {
+    --x: 37vw;
   }
 }
 

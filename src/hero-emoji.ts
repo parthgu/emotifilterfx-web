@@ -78,6 +78,7 @@ export function setupHeroEmoji(): void {
     const headlineTop = pageTop(headline!)
     const buttonTop = pageTop(button!)
     layer.style.setProperty('--headline', `${headlineTop}px`)
+    layer.style.setProperty('--headline-end', `${headlineTop + headline!.offsetHeight}px`)
     layer.style.setProperty('--button', `${buttonTop}px`)
     layer.style.setProperty('--button-end', `${buttonTop + button!.offsetHeight}px`)
 
