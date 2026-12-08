@@ -1,192 +1,190 @@
-// A trial look for the opening screen's floating faces: live blobatars
-// (https://blobatar.dev/). One creature in each mood: a body in that mood's
-// colour and its own shape, and two eyes that hold its expression, blink,
-// and turn towards the pointer. See the `?hero=` option in hero-emoji.ts.
-//
-// The package's own drawing is used as it is. Its framework adapters build an
-// animated blobatar from `_parts()` and put it in an <svg>; this does the same
-// by hand, since the app has no framework. `blobatar/internal` is the entry
-// point meant for those adapters, which is why package.json pins the version.
+import './hero-blobs.css'
+import { makeBlobs } from './blob-faces.ts'
 
-import {
-  happy,
-  idle,
-  love,
-  mad,
-  sad,
-  scared,
-  sleepy,
-  surprised,
-  unsure,
-  wink,
-} from 'blobatar/expression'
-import { gaze } from 'blobatar/gaze'
-import type { Gaze } from 'blobatar/gaze'
-import { _parts } from 'blobatar/internal'
-import type { Expression } from 'blobatar/internal'
-// Breathing, bobbing and blinking; then the eyes' turn towards the pointer.
-import 'blobatar/motion.css'
-import 'blobatar/gaze.css'
+// How far the blobs lean with the pointer at an edge of the opening screen:
+// half of this many pixels, times the blob's --depth in hero-blobs.css.
+const LEAN_X = 36
+const LEAN_Y = 28
+// A blob is left out when it would come this close to the top of the page or
+// to the wordmark.
+const CLEARANCE = 8
 
-// Left to the name, a blobatar's eyes come out small and uneven and the poses
-// barely read. These make them large, level and matching, so the expression
-// is what differs. The body is left to each mood's shape.
-const EYES = {
-  'eye.rx': 1,
-  'eye.ratio': 1,
-  'eye.gap': 0.8,
-  'eye.scale': 0.478,
-  'eye.stretch': 0.4545,
-  'eye.dy': 0.5,
-  'eye.lean': 0.5,
-  'eye.lean2': 0.5,
-  'gaze.x': 0.5,
-  'gaze.y': 0.714,
-}
-
-// How far the eyes turn, in units of the 100 the drawing is wide. An eye
-// narrows as it nears the edge of the body, as if on a ball. blobatar.dev's
-// own round blobatar uses 12; at that, the eyes of the narrower shapes here
-// (the triangle, the droplet) shrink to dots whenever the pointer is off to
-// one side, and the expression is lost. 7 is the most that keeps every mood
-// readable. `?travel=` tries another value.
-const EYE_TRAVEL = 7
-
-const INK = '#1d1d1f'
-const WHITE = '#ffffff'
-
-interface Mood {
-  pose: Expression
-  /** The `shape` trait: which of blobatar's silhouettes the body takes. */
-  shape: number
-  body: string
-  /** White or ink, whichever stands out more from the body. */
-  eyes: string
-}
-
-// The first six are the app's own: its accent blue for a resting face (the
-// app icon) and the five expression colours from style.css.
-const MOODS: Record<string, Mood> = {
-  idle: { pose: idle, shape: 0.11, body: '#0071e3', eyes: WHITE }, // round
-  happy: { pose: happy, shape: 0.965, body: '#ffd60a', eyes: INK }, // sun
-  sad: { pose: sad, shape: 0.89, body: '#64b5ff', eyes: INK }, // droplet
-  surprised: { pose: surprised, shape: 0.93, body: '#ff9f0a', eyes: INK }, // hexagon
-  angry: { pose: mad, shape: 0.99, body: '#ff453a', eyes: INK }, // triangle
-  wink: { pose: wink, shape: 0.745, body: '#bf5af2', eyes: INK }, // nub
-  // Extras, in colours of their own, to try through `?faces=`.
-  scared: { pose: scared, shape: 0.825, body: '#5e5ce6', eyes: WHITE }, // cloud
-  sleepy: { pose: sleepy, shape: 0.65, body: '#98989d', eyes: INK }, // capsule
-  unsure: { pose: unsure, shape: 0.35, body: '#30b84f', eyes: INK }, // organic
-  love: { pose: love, shape: 0.54, body: '#ff375f', eyes: INK }, // boxy
-}
-
-// The app's own six, in the order hero-emoji.css places them. Four sit where
-// the emoji show the same expression. The blue resting face is the app icon,
-// so it has one of the two smallest places: no mood is the star.
-const DEFAULT = ['idle', 'angry', 'happy', 'surprised', 'sad', 'wink']
-
-const SVG = 'http://www.w3.org/2000/svg'
-
-function draw(name: string, mood: Mood, travel: number): SVGSVGElement {
-  const parts = _parts(`emotifilterfx-${name}`, {
-    traits: { ...EYES, shape: mood.shape },
-    palette: { head: mood.body, eye: mood.eyes },
-    expression: mood.pose,
-    animate: 'always',
-  })
-  const svg = document.createElementNS(SVG, 'svg')
-  svg.setAttribute('viewBox', '0 0 100 100')
-  for (const [property, value] of Object.entries(parts.vars ?? {})) {
-    svg.style.setProperty(property, value)
+/** How far down the page an element starts, ignoring any transform on the way up. */
+function pageTop(element: HTMLElement): number {
+  let top = 0
+  for (let node: Element | null = element; node instanceof HTMLElement; node = node.offsetParent) {
+    top += node.offsetTop
   }
-  // The mad and love poses tint the colours they are given; these put the
-  // exact ones back.
-  svg.style.setProperty('--mo-head', mood.body)
-  svg.style.setProperty('--mo-eye', mood.eyes)
-  // Registered as 0, so nothing turns without it.
-  svg.style.setProperty('--mo-track-travel', `${travel}px`)
-  svg.innerHTML = `<g class="${parts.cls ?? ''}">${parts.inner}</g>`
-  return svg
-}
-
-export interface Blobs {
-  /** One drawing for each of the six places. */
-  readonly faces: SVGSVGElement[]
-  /**
-   * Sizes each blob to its place. The shapes are drawn at different sizes (a
-   * sun or a droplet smaller than a round one), so each drawing is scaled
-   * until its body is as wide or as tall as the place, and centred there.
-   * Call it once the faces are in the page.
-   */
-  fit(): void
-  /** Starts or stops the eyes following the pointer. */
-  watch(on: boolean): void
-  /** Call when a blob has moved, so its eyes aim from where it is now. */
-  moved(): void
+  return top
 }
 
 /**
- * Makes the six blobs. `option` is the `?faces=` URL option: moods by name,
- * separated by commas, in the stylesheet's order. A place left empty or
- * misspelt keeps its default. `travelOption` is the `?travel=` URL option,
- * a number from 0 to 20 to try in place of EYE_TRAVEL.
+ * Puts the floating blobs around the opening screen's headline: one creature
+ * in each of the app's moods. They fly in when the opening screen shows, lean
+ * towards the pointer while it is over that screen and watch it with their
+ * eyes, and fly back out when the camera or a file is asked for. Nothing else
+ * has to tell them: they watch `body[data-mode]` and the Start camera button
+ * themselves.
  */
-export function makeBlobs(option: string | null, travelOption: string | null): Blobs {
-  const asked = (option ?? '').split(',').map((name) => name.trim())
-  const tried = travelOption === null || travelOption === '' ? NaN : Number(travelOption)
-  const travel = tried >= 0 && tried <= 20 ? tried : EYE_TRAVEL
-  const faces = DEFAULT.map((fallback, place) => {
-    const name = Object.hasOwn(MOODS, asked[place] ?? '') ? asked[place] : fallback
-    return draw(name, MOODS[name], travel)
-  })
-  let watching: Gaze[] = []
-  // Set while the eyes wait for the pointer's first move.
-  let waiting: AbortController | null = null
+export function setupHeroBlobs(): void {
+  const hero = document.querySelector<HTMLElement>('#hero')
+  const headline = hero?.querySelector<HTMLElement>('h1')
+  const button = hero?.querySelector<HTMLButtonElement>('#start')
+  if (!hero || !headline || !button) return
+  const wordmark = document.querySelector<HTMLElement>('.wordmark')
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const finePointer = matchMedia('(pointer: fine)')
+  const blobs = makeBlobs()
 
-  return {
-    faces,
-    fit() {
-      for (const svg of faces) {
-        // The body is everything drawn before the eyes.
-        const body = svg.querySelector('.mo-eyes')?.previousElementSibling
-        if (!(body instanceof SVGGraphicsElement)) continue
-        const box = body.getBBox()
-        const size = Math.max(box.width, box.height)
-        if (size === 0) continue
-        const scale = 100 / size
-        const x = (50 - (box.x + box.width / 2)) * scale
-        const y = (50 - (box.y + box.height / 2)) * scale
-        svg.style.scale = scale.toFixed(4)
-        // A percentage of the drawing's own box, which is 100 units wide.
-        svg.style.translate = `${x.toFixed(2)}% ${y.toFixed(2)}%`
-      }
-    },
-    watch(on) {
-      if (on === watching.length > 0) return
-      if (!on) {
-        waiting?.abort()
-        waiting = null
-        for (const driver of watching) driver.stop()
-        watching = []
-        return
-      }
-      // The driver looks after itself: it holds still with reduced motion or
-      // without a mouse, and asks for no frames while the pointer is still.
-      watching = faces.map((svg) => gaze(svg))
-      // It only learns where the pointer is when the pointer next moves.
-      // Aimed at it before then, every blob would stare at the page's corner,
-      // so until then they glance about on their own.
-      waiting = new AbortController()
-      addEventListener(
-        'pointermove',
-        () => {
-          for (const driver of watching) driver.lookAt('pointer')
-        },
-        { once: true, passive: true, signal: waiting.signal },
-      )
-    },
-    moved() {
-      for (const driver of watching) driver.remeasure()
-    },
+  // The blobs live outside the opening screen's own layout, so that its rise
+  // into place on load does not carry them with it. Each has two wrappers:
+  // the mark holds its place and its lean, the flight its way in and out.
+  const layer = document.createElement('div')
+  layer.className = 'hero-blobs'
+  layer.setAttribute('aria-hidden', 'true')
+  const marks = blobs.faces.map((face) => {
+    const mark = document.createElement('span')
+    mark.className = 'hero-blob-mark'
+    const flight = document.createElement('span')
+    flight.className = 'hero-blob-flight'
+    flight.append(face)
+    mark.append(flight)
+    return mark
+  })
+  layer.append(...marks)
+  document.body.append(layer)
+
+  /** Tells the stylesheet where the headline and the button are, and drops any blob with no room. */
+  function place(): void {
+    // Hidden, the opening screen has no layout; the blobs stay where they were.
+    if (hero!.hidden) return
+    const headlineTop = pageTop(headline!)
+    const buttonTop = pageTop(button!)
+    layer.style.setProperty('--headline', `${headlineTop}px`)
+    layer.style.setProperty('--headline-end', `${headlineTop + headline!.offsetHeight}px`)
+    layer.style.setProperty('--button', `${buttonTop}px`)
+    layer.style.setProperty('--button-end', `${buttonTop + button!.offsetHeight}px`)
+
+    // In a short window the headline sits near the top, and a blob above it
+    // could be cut off by the window's edge or land on the wordmark. Then
+    // every blob above the headline goes, so what is left stays even.
+    const wordRight = wordmark ? wordmark.offsetLeft + wordmark.offsetWidth + CLEARANCE : 0
+    const wordBottom = wordmark ? pageTop(wordmark) + wordmark.offsetHeight + CLEARANCE : 0
+    const above = marks.filter((mark) => mark.offsetTop + mark.offsetHeight <= headlineTop)
+    const crowded = above.some((mark) => {
+      const cutOff = mark.offsetTop < CLEARANCE
+      const onWordmark = mark.offsetLeft < wordRight && mark.offsetTop < wordBottom
+      return cutOff || onWordmark
+    })
+    for (const mark of marks) mark.toggleAttribute('data-crowded', crowded && above.includes(mark))
   }
+
+  // The headline moves when the window changes size and when the text under
+  // it grows, a status message for one.
+  const resized = new ResizeObserver(place)
+  resized.observe(hero)
+  if (headline.parentElement) resized.observe(headline.parentElement)
+
+  let pointer: { x: number; y: number } | null = null
+  let frame = 0
+
+  function lean(): void {
+    frame = 0
+    if (!pointer) return
+    const box = hero!.getBoundingClientRect()
+    if (box.width === 0 || box.height === 0) return
+    const x = ((pointer.x - box.left) / box.width - 0.5) * LEAN_X
+    const y = ((pointer.y - box.top) / box.height - 0.5) * LEAN_Y
+    layer.style.setProperty('--px', `${x.toFixed(1)}px`)
+    layer.style.setProperty('--py', `${y.toFixed(1)}px`)
+  }
+
+  /** Back to where the blobs sit with no pointer; they ease there in CSS. */
+  function rest(): void {
+    if (frame) cancelAnimationFrame(frame)
+    frame = 0
+    pointer = null
+    layer.style.setProperty('--px', '0px')
+    layer.style.setProperty('--py', '0px')
+  }
+
+  // Set while the pointer is being followed; aborting it removes the listeners.
+  let following: AbortController | null = null
+
+  function sync(): void {
+    // The blobs leave as soon as the camera or a file is asked for, which is
+    // when main.ts disables the Start camera button, so they are usually gone
+    // by the time the picture shows. If asking fails, the button comes back
+    // on and so do they.
+    const showing = document.body.dataset.mode === 'camera'
+    const home = !showing && !button!.disabled
+    // Any still leaving when the picture shows go at once, as the rest of the
+    // opening screen does: a blob is never drawn over the camera.
+    if (showing) layer.hidden = true
+    if (home && layer.hidden) {
+      // Back from being put away. The blobs are laid out once more before
+      // they are marked as showing, so they have somewhere to fly in from.
+      layer.hidden = false
+      void layer.offsetWidth
+    }
+    layer.toggleAttribute('data-home', home)
+    // Their eyes follow the pointer only on the opening screen.
+    blobs.watch(home)
+
+    // The pointer is only listened to on the opening screen, with a mouse or
+    // trackpad, and with motion allowed. Nothing runs while the camera is on.
+    const follow = home && finePointer.matches && !reduceMotion.matches
+    if (follow === (following !== null)) return
+    if (following) {
+      following.abort()
+      following = null
+      rest()
+      return
+    }
+    following = new AbortController()
+    const listening = { signal: following.signal, passive: true }
+    hero!.addEventListener(
+      'pointermove',
+      (event) => {
+        pointer = { x: event.clientX, y: event.clientY }
+        // At most one update a frame, however fast the events arrive.
+        frame ||= requestAnimationFrame(lean)
+      },
+      listening,
+    )
+    hero!.addEventListener('pointerleave', rest, listening)
+  }
+
+  // The blobs fly in from the style they have when the page first lays them
+  // out, which fit() and place() make it do. With reduced motion they are
+  // marked as showing before that, so they are simply there.
+  if (reduceMotion.matches) sync()
+  blobs.fit()
+  place()
+  sync()
+
+  // A blob that has finished moving aims its eyes from where it is now. And
+  // once the last one has left, the whole layer is put away, so their
+  // breathing and blinking cost nothing while the camera is being waited for.
+  let settling = 0
+  layer.addEventListener('transitionend', (event) => {
+    const away = !layer.hasAttribute('data-home')
+    if (event.target === layer && event.propertyName === 'visibility' && away) {
+      layer.hidden = true
+      return
+    }
+    if (away) return
+    settling ||= requestAnimationFrame(() => {
+      settling = 0
+      blobs.moved()
+    })
+  })
+
+  new MutationObserver(sync).observe(document.body, {
+    attributes: true,
+    attributeFilter: ['data-mode'],
+  })
+  new MutationObserver(sync).observe(button, { attributes: true, attributeFilter: ['disabled'] })
+  reduceMotion.addEventListener('change', sync)
+  finePointer.addEventListener('change', sync)
 }
