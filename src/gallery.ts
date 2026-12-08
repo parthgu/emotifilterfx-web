@@ -19,6 +19,8 @@ export interface NewCapture {
    * the flight to the stack. Null when the picture is not showing.
    */
   from: { rect: DOMRect; radius: number } | null
+  /** White to lay over the picture as it flies, 0 to 1, asked for each frame. See `Flight.veil`. */
+  veil?: () => number
 }
 
 export interface Gallery {
@@ -565,6 +567,7 @@ export function setupGallery(): Gallery {
             fromRadius: capture.from!.radius,
             to,
             toRadius: parseFloat(getComputedStyle(stack).borderTopLeftRadius) || 0,
+            veil: capture.veil,
           })
         : null
 

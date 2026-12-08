@@ -6,6 +6,15 @@ import { preparePng, writePng } from './png.ts'
 /** Longest video, in seconds. Recording stops by itself when it gets there. */
 const MAX_SECONDS = 15
 
+/** How long the shutter flash lasts, in milliseconds. */
+const FLASH_MS = 420
+/**
+ * How long a photo stays put under the flash before it leaves for the stack.
+ * Long enough for the flash to be seen as a flash, short enough not to feel
+ * like a wait.
+ */
+const FLASH_HOLD_MS = 140
+
 /**
  * Video formats to try, in order. MP4 with H.264 plays almost everywhere, so
  * it comes first; WebM is the fallback for browsers that cannot record MP4.
@@ -138,6 +147,7 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
     kind: Kind,
     picture: HTMLCanvasElement,
     seconds?: number,
+    veil?: () => number,
   ): void {
     const showing = () => frame.getClientRects().length > 0
     void gallery
@@ -146,6 +156,7 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
         kind,
         picture,
         seconds,
+        veil,
         from: showing()
           ? {
               rect: frame.getBoundingClientRect(),
@@ -172,19 +183,26 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
 
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
     flash.animate([{ opacity: reduceMotion ? 0.35 : 0.85 }, { opacity: 0 }], {
-      duration: 420,
+      duration: FLASH_MS,
       easing: 'ease-out',
     })
 
-    // The canvas is copied as it is now. The copy sets off for the stack
-    // straight away, and the file is written from it at full resolution.
+    // The canvas is copied as it is now, and the file is written from the
+    // copy at full resolution while the flash plays.
     const picture = copyPicture(canvas)
     const name = fileName('png')
     const file = writePng(picture).then((blob) => {
       takingPhoto = false
       return blob ? new File([blob], name, { type: 'image/png' }) : null
     })
-    keep(file, 'Photo', picture)
+
+    // First the flash, like a shutter, then the copy leaves for the stack.
+    // The flash is still fading when it goes, so the copy is whitened by
+    // whatever is left of it and the two fade together. With reduced motion
+    // nothing flies, so there is nothing to hold back.
+    const flashNow = () => Number(getComputedStyle(flash).opacity) || 0
+    if (reduceMotion) keep(file, 'Photo', picture)
+    else window.setTimeout(() => keep(file, 'Photo', picture, undefined, flashNow), FLASH_HOLD_MS)
   }
 
   function showElapsed(seconds: number): void {

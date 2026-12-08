@@ -20,6 +20,12 @@ export interface Flight {
   toRadius: number
   /** Milliseconds from start to landing. */
   duration?: number
+  /**
+   * How much white to lay over the picture, from 0 to 1, asked for on every
+   * frame. A photo leaves while the shutter flash over it is still fading,
+   * and this lets the departing copy carry the rest of that flash with it.
+   */
+  veil?: () => number
 }
 
 const DURATION = 460
@@ -223,6 +229,13 @@ export function fly(flight: Flight): Promise<void> {
       }
       y = nextY
       amount = nextAmount
+    }
+
+    const white = flight.veil ? clamp01(flight.veil()) : 0
+    if (white > 0.004) {
+      // Still inside the outline, so only the picture is whitened.
+      ctx.fillStyle = `rgba(255, 255, 255, ${white})`
+      ctx.fillRect(boxLeft, boxTop, boxRight - boxLeft, boxBottom - boxTop)
     }
     ctx.restore()
   }
