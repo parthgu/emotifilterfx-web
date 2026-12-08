@@ -23,6 +23,7 @@
   --surprised: #ff9f0a;
   --angry: #ff453a;
   --wink: #bf5af2;
+  --kiss: #ff7eb6;
   --idle: #98989d;
 
   --nav-height: 52px;
@@ -422,6 +423,11 @@ body[data-emotion='angry'] .capsule .dot {
 
 body[data-emotion='wink'] .capsule .dot {
   background: var(--wink);
+  box-shadow: none;
+}
+
+body[data-emotion='kiss'] .capsule .dot {
+  background: var(--kiss);
   box-shadow: none;
 }
 

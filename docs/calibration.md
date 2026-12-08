@@ -53,13 +53,19 @@ With a resting face stored, each measurement is replaced by its change from the 
 value, so the resting face reads Neutral.
 
 - A score is rescaled so that rest reads 0 and the top still reads 1.
-- Mouth droop has its resting value taken off.
+- Mouth droop, mouth width and lip fullness have their resting values taken off.
 - The rules, priorities, smoothing and thresholds are the same ones as without a
   resting face.
 
 Sad is the one rule that gets more sensitive. With the resting droop known, tears switch
 on at a droop of about 0.018 of the mouth's width beyond rest, against 0.032 in all
 without a resting face. These two numbers have not been tuned on live faces.
+
+A kiss is judged differently with a resting face too. It is then a mouth about 0.1 of
+the eye distance narrower than at rest, or lips standing about 0.2 taller against their
+width, where without one the mouth has to be under about 0.45 across or the lips over
+about 0.55 tall, which some mouths never reach and others rest at. These numbers have
+not been tuned on live faces either.
 
 ## Recalibrating
 
@@ -76,6 +82,10 @@ is not sent anywhere.
 
 Where the browser blocks storage it lasts until the page is closed, and the step comes
 back on the next visit.
+
+A resting face stored before kiss was added has no resting values for the measurements
+it uses. It is not used. The first time the camera opens after that, the popup says it
+is time to calibrate again and why, and the new resting face replaces the old one.
 
 ## Limits
 

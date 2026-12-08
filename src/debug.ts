@@ -43,7 +43,8 @@ type Measure = Exclude<keyof ExpressionScores, 'fromRest'>
  * The measurements the panel lists: name, and what the value is multiplied by
  * for its bar and number. Mouth droop is a small signed distance, about 0.03
  * for a clear frown, so it is shown ten times over to be readable beside the
- * scores, which run from 0 to 1.
+ * scores, which run from 0 to 1. Mouth width and lip fullness are sizes,
+ * about 0.5 and 0.3 on a resting face; see `mouthWidth` and `lipFullness`.
  */
 const MEASURES: [measure: Measure, name: string, times: number][] = [
   ['smile', 'smile', 1],
@@ -57,6 +58,10 @@ const MEASURES: [measure: Measure, name: string, times: number][] = [
   ['mouthPress', 'lip press', 1],
   ['eyeBlinkLeft', 'blink left', 1],
   ['eyeBlinkRight', 'blink right', 1],
+  ['mouthPucker', 'pucker', 1],
+  ['mouthFunnel', 'funnel', 1],
+  ['mouthWidth', 'mouth width', 1],
+  ['lipFullness', 'lip fullness', 1],
 ]
 
 // Indices into the face mesh: the middle of each iris followed by four points

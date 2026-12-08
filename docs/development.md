@@ -24,7 +24,7 @@ files, so the fixed thresholds are used.
 
 | Option | What it does |
 | --- | --- |
-| `?force=` then `happy`, `sad`, `surprised`, `angry`, `wink` or `off` | Starts with that item chosen in the filter picker. |
+| `?force=` then `happy`, `sad`, `surprised`, `angry`, `wink`, `kiss` or `off` | Starts with that item chosen in the filter picker. |
 | `?debug=1` | Starts with the [debug view](debug-view.md) on, whatever was chosen last time. |
 | `?debug=0` | Starts with it off, whatever was chosen last time. |
 
@@ -54,7 +54,7 @@ are saved or the tab closes.
 | `src/media.ts` | Opening a photo or video file, by button or by drag and drop |
 | `src/tracker.ts` | Loads the face tracker |
 | `src/emotion.ts` | Turns scores into an expression, or neutral |
-| `src/geometry.ts` | Landmark anchor points and the mouth-droop measure |
+| `src/geometry.ts` | Landmark anchor points, and the measures taken from landmarks: mouth droop, mouth width and lip fullness |
 | `src/calibration.ts` | The resting face: measuring, applying and storing it |
 | `src/calibration-ui.ts`, `src/calibration.css` | The calibration step shown when the camera opens, and the Recalibrate action |
 | `src/filters/` | One drawing per expression |

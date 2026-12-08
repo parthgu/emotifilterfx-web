@@ -33,6 +33,10 @@ const KINDS: Record<Measure, 'score' | 'offset'> = {
   lowerLipPush: 'score',
   mouthPress: 'score',
   mouthDroop: 'offset',
+  mouthPucker: 'score',
+  mouthFunnel: 'score',
+  mouthWidth: 'offset',
+  lipFullness: 'offset',
 }
 
 const MEASURES = Object.keys(KINDS) as Measure[]
@@ -105,7 +109,12 @@ export class BaselineSampler {
 }
 
 const STORAGE_KEY = 'facey.baseline'
-const STORAGE_VERSION = 1
+// Version 2 added the measurements behind kiss. A version 1
+// baseline has no resting values for them. It is not patched up with guesses,
+// because rules given a mix of measured and assumed rest would be wrong with
+// nothing to show for it. It is treated as no baseline, so the camera asks
+// for a new one; see `baselineOutdated`.
+const STORAGE_VERSION = 2
 
 function isBaseline(value: unknown): value is Baseline {
   if (typeof value !== 'object' || value === null) return false
@@ -130,6 +139,23 @@ export function loadBaseline(): Baseline | null {
   } catch {
     // Storage is blocked or holds something else. Carry on without a baseline.
     return null
+  }
+}
+
+/**
+ * True when this browser holds a baseline that `loadBaseline` turns down: one
+ * measured before the app read all of today's measurements. The person has
+ * calibrated before and needs to do it once more.
+ */
+export function baselineOutdated(): boolean {
+  try {
+    const stored = JSON.parse(readStored(STORAGE_KEY) ?? 'null') as unknown
+    if (typeof stored !== 'object' || stored === null) return false
+    const { version, rest } = stored as { version?: unknown; rest?: unknown }
+    if (typeof rest !== 'object' || rest === null) return false
+    return !(version === STORAGE_VERSION && isBaseline(rest))
+  } catch {
+    return false
   }
 }
 

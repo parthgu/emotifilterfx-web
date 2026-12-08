@@ -41,6 +41,8 @@ const FOREHEAD = 10
 const CHIN = 152
 const EAR_A = 234
 const EAR_B = 454
+const LIP_TOP = 0
+const LIP_BOTTOM = 17
 
 /**
  * How far the mouth corners sit below the centre of the lips, as a fraction of
@@ -85,6 +87,49 @@ export function mouthDroop(
   const cornerB = at(MOUTH_CORNER_B)
   const lipCentre = mid(at(LIP_CENTRE_UPPER), at(LIP_CENTRE_LOWER))
   return dot(sub(mid(cornerA, cornerB), lipCentre), down) / length(sub(cornerB, cornerA))
+}
+
+/** Distance between two landmarks in 3D, in pixels. Depth is on the same scale as x. */
+function span(
+  landmarks: NormalizedLandmark[],
+  from: number,
+  to: number,
+  width: number,
+  height: number,
+): number {
+  const a = landmarks[from]
+  const b = landmarks[to]
+  return Math.hypot((a.x - b.x) * width, (a.y - b.y) * height, (a.z - b.z) * width)
+}
+
+/**
+ * How wide the mouth is, corner to corner, as a fraction of the distance
+ * between the outer eye corners. About 0.5 at rest, though faces differ, up
+ * to 0.65 in a broad smile and down to 0.35 for puckered lips.
+ *
+ * Both distances are measured in 3D, so turning the head a little does not
+ * read as the mouth narrowing.
+ */
+export function mouthWidth(landmarks: NormalizedLandmark[], width: number, height: number): number {
+  const eyes = span(landmarks, EYE_OUTER_A, EYE_OUTER_B, width, height) || 1
+  return span(landmarks, MOUTH_CORNER_A, MOUTH_CORNER_B, width, height) / eyes
+}
+
+/**
+ * How tall the lips stand against their width: from the top edge of the upper
+ * lip to the bottom edge of the lower one, as a fraction of the distance
+ * between the mouth corners. About 0.3 on a closed mouth at rest, though
+ * mouths differ, and 0.6 and over for lips pushed out in a duck face, which
+ * rolls them outwards without drawing the corners in. An open mouth reads
+ * high too, so this is only for a closed one.
+ */
+export function lipFullness(
+  landmarks: NormalizedLandmark[],
+  width: number,
+  height: number,
+): number {
+  const corners = span(landmarks, MOUTH_CORNER_A, MOUTH_CORNER_B, width, height) || 1
+  return span(landmarks, LIP_TOP, LIP_BOTTOM, width, height) / corners
 }
 
 export function faceGeometry(

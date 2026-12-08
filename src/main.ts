@@ -42,7 +42,7 @@ const calibration = setupCalibration((active) => {
 
 // URL options for development: ?debug=1 starts with the debug view on (the
 // Debug button and the D key toggle it), and ?force= with an expression name
-// (happy, sad, surprised, angry or wink) or "off" starts with that item
+// (happy, sad, surprised, angry, wink or kiss) or "off" starts with that item
 // chosen in the filter picker.
 const params = new URLSearchParams(location.search)
 const picker = setupPicker(canvas, params.get('force'))
@@ -348,12 +348,16 @@ type Readout = Emotion | 'none'
 /** Status label over the video, and the line of guidance under it. */
 const READOUT: Record<Readout, { label: string; hint: string }> = {
   none: { label: 'No face', hint: 'Move into frame so the camera can see you.' },
-  neutral: { label: 'Neutral', hint: 'Try a smile, a frown, a gasp, a scowl or a wink.' },
+  neutral: {
+    label: 'Neutral',
+    hint: 'Try a smile, a frown, a gasp, a scowl, a wink or a kiss.',
+  },
   happy: { label: 'Happy', hint: 'Rainbow on. Keep smiling.' },
   sad: { label: 'Sad', hint: 'Tears on. Smile to stop them.' },
   surprised: { label: 'Surprised', hint: 'Surprise lines on. Relax your face to clear them.' },
   angry: { label: 'Angry', hint: 'Steam on. Relax your brow to cool off.' },
   wink: { label: 'Wink', hint: 'Sparkles on. Wink again for more.' },
+  kiss: { label: 'Kiss', hint: 'Hearts on. Relax your lips to stop them.' },
 }
 
 // Tears on a relaxed face are what calibration is for, so the camera's hint

@@ -10,7 +10,7 @@ is showing. The code is in `src/debug.ts`.
 | --- | --- |
 | On the face | A dot on each of the 478 landmarks, with lines along the face outline, eyes, brows and lips and a ring on each iris. |
 | Expressions | The smoothed score of each expression for the first face, in the order they take priority. |
-| Measurements | The eleven readings the scores are worked out from. |
+| Measurements | The fifteen readings the scores are worked out from. |
 | Frame rate | Frames drawn per second, how many pictures a second the tracker is given and how long it takes over each, the number of faces, and the picture's size. |
 
 ### On the face

@@ -158,6 +158,10 @@
   background: var(--wink);
 }
 
+.picker-item[data-on][data-choice='kiss'] .picker-meter i {
+  background: var(--kiss);
+}
+
 /* ---------- Making room over the picture ---------- */
 
 /* The capture messages used to sit on the bottom edge; they now stop above
