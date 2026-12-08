@@ -12,6 +12,8 @@ import { MediaFileError, onFileChosen, openMedia } from './media.ts'
 import type { FrameSource } from './media.ts'
 import { setupPicker } from './picker.ts'
 import type { Choice } from './picker.ts'
+import { cameraLayout, cameraRatio, facesInView, shapeCamera, viewOf } from './portrait.ts'
+import type { CameraShape } from './portrait.ts'
 import { setupStartButton } from './start-button.ts'
 import { createTracker, MAX_FACES } from './tracker.ts'
 
@@ -56,6 +58,9 @@ trackerReady.catch(() => {
 
 // Where the picture comes from: the camera, or a photo or video file.
 let source: FrameSource | null = null
+// The shape of the camera's picture: vertical on a phone-sized window held
+// upright. Null while the camera is off. See portrait.ts.
+let cameraShape: CameraShape | null = null
 let running = false
 // True from pressing Start or choosing a file until the picture is showing.
 let starting = false
@@ -144,6 +149,7 @@ async function start(): Promise<void> {
 
   video.srcObject = stream
   await video.play()
+  cameraShape = await shapeCamera(stream, video)
   await show(cameraSource(stream))
 }
 
@@ -217,6 +223,8 @@ function stop(): void {
   running = false
   source?.release()
   source = null
+  cameraShape = null
+  delete document.body.dataset.picture
   emotions = Array.from({ length: MAX_FACES }, () => new EmotionTracker())
 
   stage.hidden = true
@@ -239,11 +247,28 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
     const size = from.size()
     if (!size) return
 
-    const { width, height } = size
+    // On a phone-sized window held upright the camera's picture is vertical:
+    // the middle of the frame, cut to 9:16. While a video is being recorded the picture
+    // keeps the size the recording started with, whatever the window and the
+    // camera do. A file is always shown whole.
+    const recording = capture.recording
+    const tall = from.kind === 'camera' && (cameraShape?.follow(recording) ?? false)
+    const kept = recording && canvas.width > 0 ? { width: canvas.width, height: canvas.height } : null
+    const view = viewOf(size, from.kind === 'camera' ? cameraRatio(tall, size) : null, kept)
+    const { width, height } = view
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
       canvas.height = height
       stage.style.setProperty('--ratio', String(width / height))
+      // The same number where the capture stack can read it; see portrait.css.
+      document.body.style.setProperty('--picture-ratio', String(width / height))
+    }
+    // On a phone-sized window portrait.css lays the page out like a phone's
+    // camera, around the camera's picture.
+    const layout = from.kind === 'camera' ? cameraLayout(tall, view) : null
+    if (document.body.dataset.picture !== (layout ?? undefined)) {
+      if (layout) document.body.dataset.picture = layout
+      else delete document.body.dataset.picture
     }
 
     const key = from.frameKey()
@@ -262,14 +287,20 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
     // it is. The filters are drawn in the same space, so they follow either way.
     if (from.mirrored) ctx.setTransform(-1, 0, 0, 1, width, 0)
     else ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.drawImage(from.image, 0, 0, width, height)
+    if (view.whole) ctx.drawImage(from.image, 0, 0, width, height)
+    else ctx.drawImage(from.image, view.x, view.y, view.w, view.h, 0, 0, width, height)
 
-    const faces = result?.faceLandmarks ?? []
+    // The tracker's landmarks are fractions of the whole frame. Where only
+    // part of the frame is shown they are moved to be fractions of that
+    // part, so everything below is placed on the picture as it is drawn.
+    const tracked = result?.faceLandmarks ?? []
+    const inView = view.whole ? null : facesInView(tracked, view, size)
+    const faces = inView ? inView.faces : tracked
     const calibrating = calibration.active
     let firstScores: ExpressionScores | null = null
     for (let i = 0; i < MAX_FACES; i++) {
       const landmarks = faces[i]
-      const blendshapes = result?.faceBlendshapes?.[i]
+      const blendshapes = result?.faceBlendshapes?.[inView ? inView.from[i] : i]
       if (!landmarks || !blendshapes) {
         emotions[i] = new EmotionTracker()
         continue

@@ -46,6 +46,24 @@ A file is captured as shown, not mirrored.
 | Photo | A PNG at the picture's full resolution. |
 | Video | Up to 15 seconds, no sound. MP4 where the browser can record it, otherwise WebM. |
 
+### On a phone
+
+On a phone-sized screen the camera's picture fills the screen, and the controls lie over
+it, as in a phone's camera.
+
+| The phone is | Picture | Where the controls are |
+| --- | --- | --- |
+| Held upright | Vertical, 9:16. Photos and videos are vertical too. | The shutter is at the bottom, with the switch and the filter picker above it. |
+| On its side | Wide, as the camera gives it. | The shutter is at the right-hand edge, with the switch above it. The filter picker stays at the bottom. |
+
+- "Phone-sized" goes by the window, so a desktop window made that small gets the same.
+  Upright is no wider than 600 pixels and taller than it is wide. On its side is no taller
+  than 500 pixels and wider than it is tall.
+- Where the camera only has wide frames, the vertical picture is the middle of them.
+- A video keeps the shape it started with. Turn the phone during a recording and the
+  picture changes when the recording ends.
+- A photo or video file keeps its own shape and the ordinary layout.
+
 If the browser cannot record video at all, only the photo button is shown.
 
 ## The gallery

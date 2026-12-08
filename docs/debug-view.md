@@ -51,9 +51,12 @@ A photo is tracked for its first few frames and then reads `tracking idle`.
 
 - The marks are drawn on a layer over the picture, not on it. A photo or video saved
   with the view on comes out the same as with it off.
-- On a small picture, such as on a phone, the panel shrinks and starts with the
-  measurements closed. On a short, wide one it shows the expressions and scrolls for the
-  rest.
+- On a small picture the panel shrinks and starts with the measurements closed. On a
+  short, wide one it shows the expressions and scrolls for the rest.
+- On a phone-sized screen the camera's picture fills the screen, and the panel moves out
+  of the way of the controls. Held upright, it sits on top of the filter picker and is as
+  wide as it. On its side, it has the top left corner of the picture. The hint gives up
+  its place while the view is on.
 - The choice is kept in this browser, in `localStorage` under the key
   `emotifilterfx.debug`, so the view is still on at the next visit.
 - Nothing is built or drawn until the view is first switched on.
