@@ -116,27 +116,29 @@ because browsers only open the share sheet after a tap. Files are named like
 
 ## The liquid background
 
-Behind the opening screen there is a slow liquid that the pointer stirs. Move the mouse, or
-drag a finger, and it drags the liquid along and leaves colour in it; the colour swirls,
-thins out and is gone in a few seconds. Left alone it keeps moving quietly.
+The opening screen has a liquid behind it that the pointer stirs. Move the mouse, or drag
+a finger, and a ribbon of colour follows it, curls, thins out and is gone in a few seconds.
+A click or a tap leaves a dab. Until something touches it the page is plain, and nothing
+is being drawn.
 
-- The colours are the five expression colours from `src/style.css`, taken in turn and
-  deepened so they hold up on the dark page.
-- It never gets bright behind text. Beside the headline, the buttons, the footnote and the
-  wordmark the liquid is held dim enough that the grey and blue text keep a contrast of at
-  least 4.5:1 against it; away from text it may glow more. The text is found by measuring
-  the page, so changing the words needs no change here.
-- On the light colour scheme it is a pale stain on the page instead of a glow, and stops
-  short of the text altogether.
-- It stops while the camera or a file is showing and while the tab is in the background,
-  and it is drawn at no more than 1.5 device pixels per CSS pixel and 60 times a second.
-- With **reduced motion** switched on in the system settings it is a single still picture
-  that does not react to the pointer.
-- It needs WebGL 2 on a real graphics card. Without that the page is plain, as it was
-  before the background existed.
+- The colour is any hue at all, picked at random and changed every half second or so of
+  movement, so a long stroke runs through several.
+- A slow pointer piles the colour up; a quick sweep leaves a thin ribbon.
+- It is held back behind text. For each piece of text on the opening screen the liquid may
+  only get as bright as leaves that text readable: a contrast of at least 4.5:1 for small
+  text and 3:1 for large text, worked out from the text's own colour and size. The text is
+  found by looking at the page, so changing the words needs no change here.
+- On the light colour scheme it is a pale stain on the page instead of a glow, and the same
+  rule holds: where the text has no contrast to spare, the page behind it is left alone.
+- It is off while the camera or a file is showing, while the tab is in the background, and
+  when **reduced motion** is switched on in the system settings. It stops drawing twelve
+  seconds after it was last touched.
+- It is drawn at no more than 1.5 device pixels per CSS pixel and 60 times a second.
+- It needs WebGL 2 on a real graphics card. Without that the page is as it was before the
+  background existed.
 
-Everything is in `src/fluid.ts`; the numbers at the top of the file set how fast it fades,
-how much it curls and how bright it may get.
+Everything is in `src/fluid.ts`; the numbers at the top of the file set how wide the ribbon
+is, how fast it fades, how much it curls and how bright it may get.
 
 ## Development options
 

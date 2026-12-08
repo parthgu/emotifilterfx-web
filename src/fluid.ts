@@ -1,18 +1,19 @@
 import './fluid.css'
 
 // The liquid background behind the opening screen: a small fluid simulation
-// that runs on the graphics card. Moving the pointer, or a finger, drags the
-// liquid along and leaves colour in it; two slow invisible stirrers keep it
-// moving when nobody is touching it.
+// that runs on the graphics card. Moving the pointer, or dragging a finger,
+// pulls the liquid along and lays a ribbon of colour in it, which curls, thins
+// out and is gone in a few seconds. A click or a tap leaves a dab. Left alone
+// the page is still, and nothing is being drawn.
 //
 // It is self-contained. It adds its own canvas behind the page, and adds
-// nothing at all where WebGL 2 is missing or would run in software. It stops
-// while the camera screen is showing and while the tab is hidden, and holds a
-// single still picture for anyone who has asked for reduced motion.
+// nothing at all where WebGL 2 is missing or would run in software. It is off
+// while the camera screen is showing, while the tab is hidden, and for anyone
+// who has asked for reduced motion.
 
 /** Cells along the short side of the page: the flow, and the finer colour laid over it. */
 const FLOW_CELLS = 128
-const INK_CELLS = 720
+const INK_CELLS = 800
 /** The canvas is drawn at no more than this many device pixels per CSS pixel. */
 const MAX_PIXEL_RATIO = 1.5
 /** Simulation steps per second at most, whatever the display's refresh rate. */
@@ -20,46 +21,51 @@ const MAX_RATE = 60
 const PRESSURE_STEPS = 18
 
 /** How quickly movement and colour die away, per second. */
-const FLOW_FADE = 0.5
-const INK_FADE = 0.7
+const FLOW_FADE = 0.8
+const INK_FADE = 0.6
 /** How strongly small eddies are kept alive. This is what makes it curl. */
-const CURL = 5
+const CURL = 2
 /** Fastest the liquid may move, in flow cells per second. */
-const MAX_SPEED = 420
+const MAX_SPEED = 480
+/** Seconds after the last touch before the simulation stops; the colour is long gone by then. */
+const REST_AFTER = 12
 
-/** Brush sizes, as a fraction of the page's short side. */
-const POINTER_BRUSH = 0.034
-const STIRRER_BRUSH = 0.05
+/** Width of the ribbon, as a fraction of the page's short side. */
+const BRUSH = 0.034
+/** How much of the pointer's speed the liquid under it takes on. */
+const PUSH = 0.9
+/** How fast the liquid under the pointer takes its colour, per second. A slow pointer fills it; a quick sweep leaves it thin. */
+const INK_RATE = 6
+/** A move longer than this in one step, as a fraction of the short side, is a jump and not a stroke. */
+const JUMP = 0.3
+/** Colour and push left by a click or a tap. */
+const DAB_INK = 0.9
+const DAB_PUSH = 0.5
+// The colour is any hue at all, at full strength, picked at random. It is kept
+// for this long, in seconds of movement, at least and at most; then another is
+// picked, so a long stroke runs through several.
+const INK_SECONDS = [0.35, 0.9]
+/** How quickly one colour gives way to the next, per second. */
+const INK_TURN = 12
 
 // How bright the liquid may get on the dark page, as relative luminance (the
-// measure WCAG contrast is worked out from, 0 to 1). Next to text the limit is
-// the brightest background that still leaves the secondary text colour and the
-// accent colour at 4.5:1 or better; the display shader never goes above it.
-const TEXT_LIMIT = 0.01
-const OPEN_LIMIT = 0.18
-/** How bright ink at full strength glows, before those limits. */
-const GLOW = 0.36
+// measure WCAG contrast is worked out from, 0 to 1). This is the limit away
+// from text. Behind each piece of text the limit is whatever keeps that text
+// readable, worked out from its own colour and size in `measureText`.
+const OPEN_LIMIT = 0.5
+/** How quickly ink reaches its full colour as it deepens. Higher shows thin ink more. */
+const GLOW = 5
 /** How strongly folds in the ink catch the light. */
-const RELIEF = 6
-/** How far from text, in CSS pixels, the limit eases from one to the other. */
-const TEXT_MARGIN = 14
-const TEXT_FEATHER = 150
-/** On a light page: the most colour away from text. Next to text there is none. */
-const LIGHT_TINT = 0.5
-
-/** Colours the liquid cycles through, as custom properties from style.css. */
-const INKS: [name: string, fallback: string][] = [
-  ['--sad', '#64b5ff'],
-  ['--wink', '#bf5af2'],
-  ['--angry', '#ff453a'],
-  ['--surprised', '#ff9f0a'],
-  ['--happy', '#ffd60a'],
-]
-/** How much the colours are deepened before use; 1 leaves them as they are. */
-const INK_DEPTH = 1.6
-/** Seconds each colour lasts while the pointer is moving. */
-const INK_SECONDS = 1.1
-/** Most separate areas of text the display shader takes. */
+const RELIEF = 2.5
+/** On a light page: the most the ink may stain it. */
+const LIGHT_TINT = 0.6
+/** Contrast to keep between text and the liquid behind it: ordinary text, and large text. */
+const CONTRAST = 4.5
+const CONTRAST_LARGE = 3
+/** How far around text, in CSS pixels, its limit holds, and how far it takes to ease off. */
+const TEXT_MARGIN = 6
+const TEXT_FEATHER = 60
+/** Most separate pieces of text the display shader takes. */
 const MAX_BOXES = 8
 
 type Colour = [number, number, number]
@@ -153,46 +159,35 @@ void main() {
 }`,
 
   /**
-   * A soft brush stroke from `from` to `to`, pulling what is under it toward
-   * `aim`. With `lift` it only ever raises a value, which is how colour goes
-   * on: one colour over another mixes them and never dims either.
+   * A soft brush stroke from `from` to `to`, drawing what is under it toward
+   * `aim`. The flow is pushed this way, and colour goes on this way too: new
+   * colour takes the place of old under the brush, so the colours of a stroke
+   * stay apart instead of adding up to white.
    */
   stroke: `
 uniform sampler2D source;
 uniform vec2 from, to, shape;
 uniform vec3 aim;
-uniform float width, weight, lift;
+uniform float width, weight;
 void main() {
   vec2 along = (to - from) * shape;
   vec2 at = (uv - from) * shape;
   vec2 off = at - along * clamp(dot(at, along) / max(dot(along, along), 1e-9), 0.0, 1.0);
   vec3 under = texture(source, uv).xyz;
-  vec3 change = aim - under;
-  change = mix(change, max(change, 0.0), lift);
-  result = vec4(under + change * weight * exp(-dot(off, off) / (width * width)), 1.0);
+  result = vec4(mix(under, aim, weight * exp(-dot(off, off) / (width * width))), 1.0);
 }`,
 
-  /** Turns the colour in the liquid into the picture, keeping it dim behind text. */
+  /** Turns the colour in the liquid into the picture, holding it back behind text. */
   show: `
 uniform sampler2D ink;
 uniform vec2 size, inkCell;
-uniform vec4 boxes[8];
+// Each piece of text: where it is in CSS pixels (centre, then half its size),
+// and the brightness the page behind it must stay under (dark) or over (light).
+uniform vec4 boxes[${MAX_BOXES}];
+uniform vec4 bounds[${MAX_BOXES / 4}];
 uniform float boxCount, light;
 uniform vec3 page;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-
-// 1 on and beside text, easing to 0 away from it. With no boxes it is 1
-// everywhere, so a page whose text could not be found stays dim throughout.
-float nearText(vec2 at) {
-  if (boxCount < 0.5) return 1.0;
-  float near = 0.0;
-  for (int i = 0; i < 8; i++) {
-    if (float(i) >= boxCount) break;
-    float away = length(max(abs(at - boxes[i].xy) - boxes[i].zw, 0.0));
-    near = max(near, 1.0 - smoothstep(0.0, ${TEXT_FEATHER.toFixed(1)}, away));
-  }
-  return near;
-}
 
 vec3 encode(vec3 c) {
   return mix(12.92 * c, 1.055 * pow(max(c, 1e-6), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
@@ -200,15 +195,30 @@ vec3 encode(vec3 c) {
 
 void main() {
   vec3 colour = texture(ink, uv).rgb;
-  float near = nearText(vec2(uv.x, 1.0 - uv.y) * size);
-  vec3 shown;
+  vec2 at = vec2(uv.x, 1.0 - uv.y) * size;
   // A little noise, so the faint gradients do not show as bands.
   float grain = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  vec3 shown;
+  // Ink shows as its own colour, at a strength that rises quickly with its
+  // depth and then levels off, so a thin ribbon is seen and a deep pool keeps its colour.
+  float depth = max(colour.r, max(colour.g, colour.b));
+  vec3 hue = colour / max(depth, 1e-4);
+  float strength = 1.0 - exp(-${GLOW.toFixed(2)} * depth);
+
   if (light > 0.5) {
     // On a light page the ink stains it, like watercolour on paper.
-    float depth = max(colour.r, max(colour.g, colour.b));
-    float tint = ${LIGHT_TINT.toFixed(3)} * (1.0 - exp(-1.6 * depth)) * (1.0 - near);
-    shown = page * mix(vec3(1.0), colour / max(depth, 1e-4), tint);
+    float tint = ${LIGHT_TINT.toFixed(3)} * strength;
+    // Behind text the page may only get so dark; the stain is thinned to suit.
+    float least = 0.0;
+    for (int i = 0; i < ${MAX_BOXES}; i++) {
+      if (float(i) >= boxCount) break;
+      float away = length(max(abs(at - boxes[i].xy) - boxes[i].zw, 0.0));
+      least = max(least, bounds[i >> 2][i & 3] * (1.0 - smoothstep(0.0, ${TEXT_FEATHER.toFixed(1)}, away)));
+    }
+    float clean = dot(page, LUMA);
+    float stained = dot(page * mix(vec3(1.0), hue, tint), LUMA);
+    if (stained < least) tint *= clamp((clean - least) / max(clean - stained, 1e-5), 0.0, 1.0);
+    shown = page * mix(vec3(1.0), hue, tint);
     // No noise where there is no ink, so the page there is exactly its own colour.
     grain *= min(1.0, tint * 50.0);
   } else {
@@ -217,14 +227,21 @@ void main() {
     vec2 slope = vec2(
       dot(texture(ink, uv + vec2(inkCell.x, 0.0)).rgb - texture(ink, uv - vec2(inkCell.x, 0.0)).rgb, vec3(1.0)),
       dot(texture(ink, uv + vec2(0.0, inkCell.y)).rgb - texture(ink, uv - vec2(0.0, inkCell.y)).rgb, vec3(1.0)));
+    // (Flat ink meets that light at 0.62.)
     float lit = dot(normalize(vec3(-slope * ${RELIEF.toFixed(2)}, 1.0)), normalize(vec3(-0.5, 0.6, 0.62)));
-    vec3 glow = clamp(${GLOW.toFixed(3)} * colour * (0.35 + lit), 0.0, 1.0);
-    // The glow is held under a limit that drops beside text. It approaches
-    // the limit and cannot pass it, however much ink there is.
+    vec3 glow = hue * strength * clamp(1.0 + lit - 0.62, 0.6, 1.4);
+    // The glow is held under a limit, which is lower behind text. It
+    // approaches the limit and cannot pass it, however much ink there is.
+    float limit = ${OPEN_LIMIT.toFixed(4)};
+    for (int i = 0; i < ${MAX_BOXES}; i++) {
+      if (float(i) >= boxCount) break;
+      float away = length(max(abs(at - boxes[i].xy) - boxes[i].zw, 0.0));
+      float near = 1.0 - smoothstep(0.0, ${TEXT_FEATHER.toFixed(1)}, away);
+      limit = min(limit, ${OPEN_LIMIT.toFixed(4)} * pow(max(bounds[i >> 2][i & 3], 1e-4) / ${OPEN_LIMIT.toFixed(4)}, near));
+    }
     float brightness = max(dot(glow, LUMA), 1e-6);
-    float limit = ${TEXT_LIMIT.toFixed(4)} * pow(${(OPEN_LIMIT / TEXT_LIMIT).toFixed(4)}, 1.0 - near);
     glow *= limit * tanh(min(brightness / limit, 8.0)) / brightness;
-    shown = page + glow;
+    shown = page + min(glow, 1.0);
   }
   result = vec4(encode(shown) + grain, 1.0);
 }`,
@@ -234,25 +251,8 @@ function toLinear(channel: number): number {
   return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
 }
 
-/** Reads a colour custom property from style.css, in linear light. */
-function cssColour(probe: CanvasRenderingContext2D, name: string, fallback: string): Colour {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  // A value the browser cannot read leaves the fallback in place.
-  probe.fillStyle = fallback
-  if (value) probe.fillStyle = value
-  probe.fillRect(0, 0, 1, 1)
-  const [r, g, b] = probe.getImageData(0, 0, 1, 1).data
-  return [toLinear(r / 255), toLinear(g / 255), toLinear(b / 255)]
-}
-
-/** A small repeatable random number generator, so the still picture is the same each visit. */
-function randomFrom(seed: number): () => number {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
+function luminance(colour: Colour): number {
+  return 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2]
 }
 
 /**
@@ -401,16 +401,8 @@ function createLiquid(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     of.write = read
   }
 
-  function stroke(
-    onto: Pair,
-    from: number[],
-    to: number[],
-    width: number,
-    weight: number,
-    aim: number[],
-    lift: number,
-  ): void {
-    draw(programs.stroke, onto.write, { source: onto.read, from, to, shape, aim, width, weight, lift })
+  function stroke(onto: Pair, values: Record<string, Value>): void {
+    draw(programs.stroke, onto.write, { source: onto.read, shape, ...values })
     swap(onto)
   }
 
@@ -419,23 +411,33 @@ function createLiquid(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
 
     /**
      * Drags a brush from one point to another. Points run 0 to 1 across and up
-     * the page. The liquid under it is pulled toward `speed`, given in page
-     * short sides per second, and toward `colour`.
+     * the page, and `width` is a fraction of its short side. The liquid under
+     * the brush is pulled toward `speed`, given in short sides per second,
+     * by `grip`, and toward `colour` by `soak`; both run 0 to 1.
      */
     stir(
       from: number[],
       to: number[],
       width: number,
-      weight: number,
       speed: number[],
+      grip: number,
       colour: number[],
+      soak: number,
     ): void {
       const cells = flow.read.width / shape[0]
       const length = Math.hypot(speed[0], speed[1]) * cells
       const held = length > MAX_SPEED ? MAX_SPEED / length : 1
       const aim = [speed[0] * cells * held, speed[1] * cells * held, 0]
-      stroke(flow, from, to, width * 1.25, weight, aim, 0)
-      stroke(ink, from, to, width, weight, colour, 1)
+      stroke(flow, { from, to, width: width * 1.2, weight: grip, aim })
+      stroke(ink, { from, to, width, weight: soak, aim: colour })
+    },
+
+    /** Empties the liquid: no colour, no movement. */
+    clear(): void {
+      for (const target of [flow.read, pressure.read, ink.read]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.buffer)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+      }
     },
 
     /** Moves the liquid on by `dt` seconds. */
@@ -463,10 +465,10 @@ function createLiquid(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
       swap(ink)
     },
 
-    /** Draws the picture. `boxes` are the areas of text, in CSS pixels. */
-    show(size: number[], boxes: Float32Array, boxCount: number, page: Colour, light: boolean): void {
+    /** Draws the picture. `boxes` and `bounds` describe the text to hold back behind. */
+    show(values: Record<string, Value>): void {
       const inkCell = [1 / ink.read.width, 1 / ink.read.height]
-      draw(programs.show, null, { ink: ink.read, inkCell, size, boxes, boxCount, page, light: light ? 1 : 0 })
+      draw(programs.show, null, { ink: ink.read, inkCell, ...values })
     },
   }
 }
@@ -492,64 +494,119 @@ function setupFluid(): void {
   let liquid = createLiquid(canvas, gl)
   if (!liquid) return
 
-  const stillOnly = matchMedia('(prefers-reduced-motion: reduce)')
+  const noMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
   let width = 1
   let height = 1
   let page: Colour = [0, 0, 0]
   let light = false
-  let inks: Colour[] = []
   const boxes = new Float32Array(MAX_BOXES * 4)
+  const bounds = new Float32Array(MAX_BOXES)
   let boxCount = 0
 
-  function readColours(): void {
-    page = cssColour(probe!, '--page', '#000000')
-    light = 0.2126 * page[0] + 0.7152 * page[1] + 0.0722 * page[2] > 0.3
-    inks = INKS.map(([name, fallback]) => {
-      // Deepened, because a pale colour turned down for the dark page goes grey.
-      const deep = cssColour(probe!, name, fallback).map((channel) => channel ** INK_DEPTH)
-      const top = Math.max(...deep, 1e-4)
-      return deep.map((channel) => channel / top) as Colour
-    })
+  /** Any CSS colour as red, green, blue and alpha from 0 to 1, as the browser reads it. */
+  const parsed = new Map<string, number[]>()
+  function parse(css: string): number[] {
+    let colour = parsed.get(css)
+    if (!colour) {
+      probe!.clearRect(0, 0, 1, 1)
+      // A value the browser cannot read leaves this in place.
+      probe!.fillStyle = '#000000'
+      probe!.fillStyle = css
+      probe!.fillRect(0, 0, 1, 1)
+      colour = [...probe!.getImageData(0, 0, 1, 1).data].map((channel) => channel / 255)
+      parsed.set(css, colour)
+    }
+    return colour
   }
 
-  /** The colour `turns` of the way round the list, blending from each into the next. */
-  function inkAt(turns: number, strength: number): Colour {
-    const at = (((turns % 1) + 1) % 1) * inks.length
-    const a = inks[Math.floor(at) % inks.length]
-    const b = inks[(Math.floor(at) + 1) % inks.length]
-    // Holds each colour, then crosses to the next over the last third.
-    const mix = Math.min(1, Math.max(0, (at % 1) * 3 - 2))
-    return [0, 1, 2].map((i) => (a[i] + (b[i] - a[i]) * mix) * strength) as Colour
+  /** A CSS colour in linear light. */
+  function linear(css: string): Colour {
+    const [r, g, b] = parse(css)
+    return [toLinear(r), toLinear(g), toLinear(b)]
+  }
+
+  function readColours(): void {
+    const style = getComputedStyle(document.documentElement)
+    const property = (name: string, fallback: string) =>
+      linear(style.getPropertyValue(name).trim() || fallback)
+    page = property('--page', '#000000')
+    light = luminance(page) > 0.3
+  }
+
+  /** A hue picked at random, at full strength, in linear light. */
+  function anyColour(): Colour {
+    const hue = Math.random() * 6
+    return [5, 3, 1].map((n) => {
+      const k = (n + hue) % 6
+      return toLinear(1 - Math.max(0, Math.min(k, 4 - k, 1)))
+    }) as Colour
   }
 
   /**
-   * Finds the text to keep the liquid dim behind. Whatever the opening screen
-   * and the top bar hold is taken as text, one box for each child, so the
-   * words can change without this needing to know. If the opening screen
-   * cannot be found, no boxes are given and the liquid is dim everywhere.
+   * Finds the text on the opening screen and in the top bar, and for each
+   * piece works out how bright (on the dark page) or how dark (on the light
+   * page) the liquid behind it may get before the text stops being readable.
+   * It goes by what is on the page, so the words can change without this
+   * needing to know.
    */
   function measureText(): void {
-    const measure = (within: string) =>
-      [...document.querySelectorAll(`${within} > *`)]
-        .map((child) => child.getBoundingClientRect())
-        .filter((rect) => rect.width > 0 && rect.height > 0)
-    const copy = measure('#hero')
-    const rects = copy.length > 0 ? [...copy, ...measure('.nav')] : []
-    if (rects.length > MAX_BOXES) {
-      // More than the shader takes: one box around them all.
-      const left = Math.min(...rects.map((rect) => rect.left))
-      const top = Math.min(...rects.map((rect) => rect.top))
-      const right = Math.max(...rects.map((rect) => rect.right))
-      const bottom = Math.max(...rects.map((rect) => rect.bottom))
-      rects.splice(0, rects.length, new DOMRect(left, top, right - left, bottom - top))
+    const paper = luminance(page)
+    const found: { rect: DOMRect; bound: number }[] = []
+    const hero = document.querySelector('#hero')
+    for (const root of hero ? [hero, ...document.querySelectorAll('.nav')] : []) {
+      for (const element of root.querySelectorAll('*')) {
+        const holdsText = [...element.childNodes].some(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        )
+        const rect = element.getBoundingClientRect()
+        if (!holdsText || rect.width === 0 || rect.height === 0) continue
+        // Text on a solid background of its own, like a filled button, is not read against the liquid.
+        let solid = false
+        for (let on: Element | null = element; on && on !== root && !solid; on = on.parentElement) {
+          solid = parse(getComputedStyle(on).backgroundColor)[3] > 0.99
+        }
+        if (solid) continue
+
+        const style = getComputedStyle(element)
+        const points = parseFloat(style.fontSize)
+        const large = points >= 24 || (points >= 18.66 && Number(style.fontWeight) >= 700)
+        const contrast = large ? CONTRAST_LARGE : CONTRAST
+        const ink = luminance(linear(style.color)) + 0.05
+        // With a little in hand either way. Text the bare page already leaves
+        // short of the contrast gets the bare page.
+        const bound = light
+          ? Math.min(paper, (ink * contrast - 0.05) * 1.03)
+          : Math.max(0, (ink / contrast - 0.05) * 0.8)
+        found.push({ rect, bound })
+      }
     }
-    boxCount = rects.length
-    rects.forEach((rect, i) => {
+
+    if (found.length === 0) {
+      // Nothing this recognises as the opening screen: hold back everywhere.
+      found.push({ rect: new DOMRect(0, 0, width, height), bound: light ? paper : 0.01 })
+    }
+    // Strictest first. More pieces than the shader takes share one box with the strictest of their limits.
+    found.sort((a, b) => (light ? b.bound - a.bound : a.bound - b.bound))
+    while (found.length > MAX_BOXES) {
+      const a = found.pop()!.rect
+      const b = found[found.length - 1]
+      const left = Math.min(a.left, b.rect.left)
+      const top = Math.min(a.top, b.rect.top)
+      b.rect = new DOMRect(
+        left,
+        top,
+        Math.max(a.right, b.rect.right) - left,
+        Math.max(a.bottom, b.rect.bottom) - top,
+      )
+    }
+    boxCount = found.length
+    found.forEach(({ rect, bound }, i) => {
       boxes[i * 4] = rect.left + rect.width / 2
       boxes[i * 4 + 1] = rect.top + rect.height / 2
       boxes[i * 4 + 2] = rect.width / 2 + TEXT_MARGIN
       boxes[i * 4 + 3] = rect.height / 2 + TEXT_MARGIN
+      bounds[i] = bound
     })
   }
 
@@ -570,13 +627,22 @@ function setupFluid(): void {
   }
 
   function show(): void {
-    liquid?.show([width, height], boxes, boxCount, page, light)
+    liquid?.show({ size: [width, height], boxes, bounds, boxCount, page, light: light ? 1 : 0 })
   }
 
   // ----- What moves the liquid -----
 
-  /** Where each mouse, pen or finger is and was at the last step, in CSS pixels. */
-  const pointers = new Map<number, { x: number; y: number; fromX: number; fromY: number }>()
+  /**
+   * Each mouse, pen or finger: where it is and was at the last step, in CSS
+   * pixels, the colour it is laying down, the colour that is turning into,
+   * and the seconds of movement left before the next.
+   */
+  type Pointer = { x: number; y: number; fromX: number; fromY: number; ink: Colour; next: Colour; left: number }
+  const pointers = new Map<number, Pointer>()
+  /** Clicks and taps since the last step. */
+  const dabs: { x: number; y: number }[] = []
+  /** When the liquid was last touched, in milliseconds. */
+  let touched = 0
 
   function moved(id: number, x: number, y: number): void {
     const pointer = pointers.get(id)
@@ -584,104 +650,78 @@ function setupFluid(): void {
       pointer.x = x
       pointer.y = y
     } else {
-      pointers.set(id, { x, y, fromX: x, fromY: y })
+      const ink = anyColour()
+      pointers.set(id, { x, y, fromX: x, fromY: y, ink, next: ink, left: 0 })
     }
+    wake()
   }
 
-  /** Seconds of simulation so far. The stirrers and the colours run on it. */
-  let clock = 0
-  /** Seconds of pointer movement so far, which is what turns the colour. Starts on any colour. */
-  let stirred = Math.random() * INK_SECONDS * INKS.length
-
-  // The two stirrers wander on slow loops that never quite repeat. Each takes
-  // its colour from a different place in the list and moves on through it.
-  const stirrers = [
-    { rate: 0.5, phase: 0.4, turns: 0.05 },
-    { rate: 0.38, phase: 3.3, turns: 0.45 },
-  ]
-
-  function stirrerAt(stirrer: (typeof stirrers)[number], time: number): number[] {
-    const t = time * stirrer.rate + stirrer.phase
-    return [
-      0.5 + 0.34 * Math.sin(t) + 0.1 * Math.sin(2.3 * t + stirrer.phase),
-      0.5 + 0.3 * Math.cos(0.83 * t) + 0.12 * Math.sin(1.9 * t + 1),
-    ]
+  function pressed(x: number, y: number): void {
+    dabs.push({ x, y })
+    wake()
   }
 
-  /** One step: whatever stirred the liquid since the last one, then the flow itself. */
+  /** One step: whatever touched the liquid since the last one, then the flow itself. */
   function advance(elapsed: number): void {
     if (!liquid) return
     const dt = Math.min(elapsed, 1 / 30)
     const short = Math.min(width, height)
+    const place = (x: number, y: number) => [x / width, 1 - y / height]
 
     for (const pointer of pointers.values()) {
       const dx = pointer.x - pointer.fromX
       const dy = pointer.y - pointer.fromY
       const travelled = Math.hypot(dx, dy) / short
       if (travelled === 0) continue
-      const from = [pointer.fromX / width, 1 - pointer.fromY / height]
-      const to = [pointer.x / width, 1 - pointer.y / height]
-      const speed = travelled / elapsed
-      stirred += dt
+      if (travelled > JUMP) {
+        // The pointer came back from somewhere else, or the page stalled: start again from here.
+        pointer.fromX = pointer.x
+        pointer.fromY = pointer.y
+        continue
+      }
+      pointer.left -= dt
+      if (pointer.left <= 0) {
+        pointer.next = anyColour()
+        pointer.left = INK_SECONDS[0] + Math.random() * (INK_SECONDS[1] - INK_SECONDS[0])
+      }
+      const turn = 1 - Math.exp(-INK_TURN * dt)
+      pointer.ink = pointer.ink.map((channel, i) => channel + (pointer.next[i] - channel) * turn) as Colour
       liquid.stir(
-        from,
-        to,
-        POINTER_BRUSH,
-        // A long stroke covers its path once; a short one builds up over several steps.
-        1 - Math.exp(-travelled / (POINTER_BRUSH * 0.6)),
-        [dx / short / elapsed, -dy / short / elapsed],
-        // Slow movement leaves a thin trail, a quick sweep a rich one.
-        inkAt(stirred / (INK_SECONDS * inks.length), Math.min(1.6, 0.25 + speed * 0.9)),
+        place(pointer.fromX, pointer.fromY),
+        place(pointer.x, pointer.y),
+        BRUSH,
+        [(dx / short / elapsed) * PUSH, (-dy / short / elapsed) * PUSH],
+        // A long stroke takes hold of its whole path at once; a short one builds up over several steps.
+        1 - Math.exp(-travelled / (BRUSH * 0.6)),
+        pointer.ink,
+        1 - Math.exp(-INK_RATE * dt),
       )
       pointer.fromX = pointer.x
       pointer.fromY = pointer.y
     }
 
-    for (const stirrer of stirrers) {
-      const from = stirrerAt(stirrer, clock)
-      const to = stirrerAt(stirrer, clock + dt)
+    for (const dab of dabs.splice(0)) {
+      const at = place(dab.x, dab.y)
+      const angle = Math.random() * Math.PI * 2
       liquid.stir(
-        from,
-        to,
-        STIRRER_BRUSH,
-        1 - Math.exp(-dt * 3),
-        [((to[0] - from[0]) * width) / short / dt, ((to[1] - from[1]) * height) / short / dt].map(
-          (v) => v * 1.5,
-        ),
-        inkAt(stirrer.turns + clock / 70, 0.6),
-      )
-    }
-
-    clock += dt
-    liquid.step(dt)
-  }
-
-  /** Fills the empty liquid with a few sweeps and lets them develop, out of sight. */
-  function prepare(): void {
-    if (!liquid) return
-    const random = randomFrom(20260712)
-    clock = 0
-    for (let i = 0; i < 3; i++) {
-      const angle = random() * Math.PI * 2
-      const from = [0.12 + 0.76 * random(), 0.15 + 0.7 * random()]
-      const reach = 0.1 + 0.12 * random()
-      const to = [from[0] + Math.cos(angle) * reach, from[1] + Math.sin(angle) * reach]
-      const speed = 0.5 + 0.5 * random()
-      liquid.stir(
-        from,
-        to,
-        POINTER_BRUSH * 1.3,
+        at,
+        at,
+        BRUSH * 1.5,
+        [Math.cos(angle) * DAB_PUSH, Math.sin(angle) * DAB_PUSH],
         1,
-        [Math.cos(angle) * speed, Math.sin(angle) * speed],
-        inkAt(i / 3 + 0.1 * random(), 0.5),
+        anyColour(),
+        DAB_INK,
       )
     }
-    for (let i = 0; i < 90; i++) advance(1 / 60)
+
+    liquid.step(dt)
   }
 
   // ----- Running and stopping -----
 
   let ready = false
+  /** True from a touch until the liquid has had time to settle and clear. */
+  let awake = false
   let running = false
   let frame = 0
   let last = 0
@@ -694,11 +734,26 @@ function setupFluid(): void {
     // On a display faster than MAX_RATE, sit out the frames in between.
     if (elapsed < 0.75 / MAX_RATE) return
     last = now
+    if (now - touched > REST_AFTER * 1000) {
+      // Nothing left to see: empty it, draw the bare page once and stop.
+      awake = false
+      liquid?.clear()
+      show()
+      sync()
+      return
+    }
     // Text can move, and a window can change screens, without the page
     // changing size, so look again now and then.
     if (frames++ % 30 === 0) layout()
     advance(Math.min(elapsed, 0.1))
     show()
+  }
+
+  function wake(): void {
+    touched = performance.now()
+    if (awake) return
+    awake = true
+    sync()
   }
 
   function listen(): void {
@@ -713,53 +768,81 @@ function setupFluid(): void {
       },
       options,
     )
+    window.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.pointerType !== 'touch') pressed(event.clientX, event.clientY)
+      },
+      options,
+    )
     document.documentElement.addEventListener(
       'pointerleave',
       (event) => pointers.delete(event.pointerId),
       options,
     )
-    const touched = (event: TouchEvent) => {
-      for (const touch of event.changedTouches) {
-        moved(-1 - touch.identifier, touch.clientX, touch.clientY)
-      }
-    }
+    window.addEventListener(
+      'touchstart',
+      (event) => {
+        for (const touch of event.changedTouches) {
+          moved(-1 - touch.identifier, touch.clientX, touch.clientY)
+          pressed(touch.clientX, touch.clientY)
+        }
+      },
+      options,
+    )
+    window.addEventListener(
+      'touchmove',
+      (event) => {
+        for (const touch of event.changedTouches) {
+          moved(-1 - touch.identifier, touch.clientX, touch.clientY)
+        }
+      },
+      options,
+    )
     const lifted = (event: TouchEvent) => {
       for (const touch of event.changedTouches) pointers.delete(-1 - touch.identifier)
     }
-    window.addEventListener('touchstart', touched, options)
-    window.addEventListener('touchmove', touched, options)
     window.addEventListener('touchend', lifted, options)
     window.addEventListener('touchcancel', lifted, options)
   }
 
-  /** Starts or stops the animation to suit the screen, the tab and the visitor's settings. */
+  /**
+   * Shows or hides the canvas, listens or not, and runs or stops the
+   * animation, to suit the screen, the tab and the visitor's settings.
+   */
   function sync(): void {
     const onOpeningScreen = document.body.dataset.mode !== 'camera'
-    const visible = ready && liquid !== null && onOpeningScreen
-    const run = visible && !document.hidden && !stillOnly.matches
-    if (visible && !canvas.classList.contains('is-on')) {
+    const shown = ready && liquid !== null && onOpeningScreen && !noMotion.matches
+    if (shown && !canvas.classList.contains('is-on')) {
       // The page may have changed size while this was out of sight.
       layout()
       show()
     }
-    canvas.classList.toggle('is-on', visible)
+    canvas.classList.toggle('is-on', shown)
+
+    const attend = shown && !document.hidden
+    if (attend && !listening) listen()
+    if (!attend && listening) {
+      listening.abort()
+      listening = null
+      pointers.clear()
+      dabs.length = 0
+    }
+
+    const run = attend && awake
     if (run === running) return
     running = run
     if (run) {
       last = performance.now()
       frame = requestAnimationFrame(tick)
-      listen()
     } else {
       cancelAnimationFrame(frame)
-      listening?.abort()
-      pointers.clear()
     }
   }
 
   function begin(): void {
     readColours()
     layout()
-    prepare()
     ready = true
     sync()
   }
@@ -773,26 +856,24 @@ function setupFluid(): void {
     // Resizing a canvas clears it, so draw before the browser paints.
     show()
   }).observe(canvas)
-  // The still picture has no next frame to catch up in, so it follows the text as it moves.
-  const textMoved = new ResizeObserver(() => {
-    measureText()
-    if (!running && canvas.classList.contains('is-on')) show()
-  })
-  for (const child of document.querySelectorAll('#hero > *')) textMoved.observe(child)
 
   // main.ts sets data-mode on <body> as it moves between the opening screen and the camera.
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['data-mode'] })
   document.addEventListener('visibilitychange', sync)
-  stillOnly.addEventListener('change', sync)
+  noMotion.addEventListener('change', sync)
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     readColours()
-    if (!running && canvas.classList.contains('is-on')) show()
+    if (canvas.classList.contains('is-on')) {
+      measureText()
+      show()
+    }
   })
 
   canvas.addEventListener('webglcontextlost', (event) => {
     // Asks the browser to give the context back when it can.
     event.preventDefault()
     liquid = null
+    awake = false
     sync()
   })
   canvas.addEventListener('webglcontextrestored', () => {
