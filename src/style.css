@@ -95,6 +95,28 @@ body[data-mode='camera'] .nav {
   border-bottom-color: var(--hairline);
 }
 
+/* The resting blue blob before the wordmark. It breathes and blinks but does
+   not watch the pointer. It is only on the opening screen: while the picture
+   is showing, the bar needs its room for the camera's buttons, and nothing in
+   it animates. */
+.logo {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: 6px;
+}
+
+.logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+body[data-mode='camera'] .logo {
+  display: none;
+}
+
 .wordmark {
   font-size: 19px;
   font-weight: 600;
