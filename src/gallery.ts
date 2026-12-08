@@ -4,7 +4,11 @@ import { canFly, fly } from './genie.ts'
 export type Kind = 'Photo' | 'Video'
 
 export interface NewCapture {
-  file: File
+  /**
+   * The finished file, or a promise of one that is still being written.
+   * A promise of null means it could not be written.
+   */
+  file: File | Promise<File | null>
   kind: Kind
   /** The picture as it was when captured; `copyPicture` makes one. */
   picture: HTMLCanvasElement
@@ -18,8 +22,12 @@ export interface NewCapture {
 }
 
 export interface Gallery {
-  /** Keeps a finished photo or video and sends it to the stack. Returns how many are kept now. */
-  add(capture: NewCapture): number
+  /**
+   * Sends a photo or video to the stack and keeps it. The flight starts at
+   * once and does not wait for the file. Resolves, once the capture is on
+   * the stack, with how many are kept now, or with null if there was no file.
+   */
+  add(capture: NewCapture): Promise<number | null>
   /** Tells screen readers something while the camera screen, and its own status line, is hidden. */
   announce(text: string): void
 }
@@ -38,16 +46,12 @@ interface Item {
   seconds: number | null
   /** Saved or shared at least once, so losing this copy would lose nothing. */
   kept: boolean
-  /** False while it is still flying to the stack. */
-  landed: boolean
 }
 
 /** How many thumbnails the stack shows, newest on top. */
 const PILE = 3
 /** Short side of a thumbnail in pixels: twice the size of the largest tile. */
 const THUMB_SIDE = 320
-/** Long side of the copy that flies to the stack. */
-const PICTURE_SIDE = 1600
 /** Pause between files when saving several, which browsers need to keep them all. */
 const SAVE_GAP_MS = 350
 
@@ -103,11 +107,12 @@ function scaledCopy(source: HTMLCanvasElement, scale: number): HTMLCanvasElement
 }
 
 /**
- * Copies what a canvas shows right now. The copy is what flies to the stack
- * and what the thumbnail is made from, so take it at the moment of capture.
+ * Copies what a canvas shows right now, at its full size. The copy is what
+ * flies to the stack and what the thumbnail is made from, and a photo's file
+ * is written from it, so take it at the moment of capture.
  */
 export function copyPicture(canvas: HTMLCanvasElement): HTMLCanvasElement {
-  return scaledCopy(canvas, Math.min(1, PICTURE_SIDE / Math.max(canvas.width, canvas.height, 1)))
+  return scaledCopy(canvas, 1)
 }
 
 function makeThumb(picture: HTMLCanvasElement): string {
@@ -163,21 +168,22 @@ export function setupGallery(): Gallery {
   const announcer = el('p', 'visually-hidden')
   announcer.setAttribute('role', 'status')
 
+  /** Captures on their way to the stack: flying, or waiting for their file. */
+  let arriving = 0
   /** What to tell screen readers once the gallery has closed with nothing left in it. */
   let parting = ''
 
   const pile = new Map<number, HTMLImageElement>()
 
   function renderStack(arrived?: Item, arrival?: 'landed' | 'appeared'): void {
-    const landed = items.filter((item) => item.landed)
-    stack.hidden = items.length === 0
+    stack.hidden = items.length === 0 && arriving === 0
     // Laid out but not shown while the first capture is still on its way, so
     // that it has somewhere to fly to.
-    stack.toggleAttribute('data-empty', landed.length === 0)
-    countBadge.textContent = String(landed.length)
-    stack.setAttribute('aria-label', `${counted(landed.length, 'capture')}. Open gallery`)
+    stack.toggleAttribute('data-empty', items.length === 0)
+    countBadge.textContent = String(items.length)
+    stack.setAttribute('aria-label', `${counted(items.length, 'capture')}. Open gallery`)
 
-    const shown = landed.slice(0, PILE)
+    const shown = items.slice(0, PILE)
     for (const [id, image] of pile) {
       if (shown.some((item) => item.id === id)) continue
       image.remove()
@@ -529,64 +535,65 @@ export function setupGallery(): Gallery {
     else window.removeEventListener('beforeunload', warnBeforeLeaving)
   }
 
-  function land(item: Item, arrival: 'landed' | 'appeared'): void {
-    if (!items.includes(item)) return
-    item.landed = true
-    renderStack(item, arrival)
-  }
-
   document.body.append(stack, announcer, gallery, viewer)
 
   return {
-    add(capture) {
+    async add(capture) {
       const { picture } = capture
-      const item: Item = {
-        id: nextId++,
-        kind: capture.kind,
-        file: capture.file,
-        url: URL.createObjectURL(capture.file),
-        thumb: makeThumb(picture),
-        width: picture.width,
-        height: picture.height,
-        takenAt: new Date(),
-        seconds: capture.seconds ?? null,
-        kept: false,
-        landed: false,
-      }
-      items.unshift(item)
-      sync()
-      renderStack()
-      // A recording can end by itself while the gallery is open.
-      const covered = gallery.open || viewer.open
-      if (gallery.open) renderGallery(`${item.kind} added.`)
+      const takenAt = new Date()
+      const thumb = makeThumb(picture)
+      const { width, height } = picture
 
+      arriving++
+      renderStack()
+      // A recording can end by itself while the gallery is open, and then
+      // there is nothing to see fly.
       const to = stack.getBoundingClientRect()
-      const release = () => {
-        picture.width = picture.height = 0
-      }
-      if (
-        capture.from &&
-        !covered &&
+      const flies =
+        capture.from !== null &&
+        !gallery.open &&
+        !viewer.open &&
         !document.hidden &&
         !reduceMotion.matches &&
         canFly(capture.from.rect, to)
-      ) {
-        void fly({
-          image: picture,
-          from: capture.from.rect,
-          fromRadius: capture.from.radius,
-          to,
-          toRadius: parseFloat(getComputedStyle(stack).borderTopLeftRadius) || 0,
-        }).then(() => {
-          release()
-          land(item, 'landed')
-        })
-      } else {
-        // With reduced motion, and whenever there is nowhere to fly from, the
-        // thumbnail fades in on the stack.
-        release()
-        land(item, 'appeared')
+      // The flight starts now. A photo's file is still being written, and
+      // waiting for it would leave the picture sitting there after the shutter.
+      const flight = flies
+        ? fly({
+            image: picture,
+            from: capture.from!.rect,
+            fromRadius: capture.from!.radius,
+            to,
+            toRadius: parseFloat(getComputedStyle(stack).borderTopLeftRadius) || 0,
+          })
+        : null
+
+      const [file] = await Promise.all([capture.file, flight])
+      picture.width = picture.height = 0
+      arriving--
+      if (!file) {
+        renderStack()
+        return null
       }
+
+      const item: Item = {
+        id: nextId++,
+        kind: capture.kind,
+        file,
+        url: URL.createObjectURL(file),
+        thumb,
+        width,
+        height,
+        takenAt,
+        seconds: capture.seconds ?? null,
+        kept: false,
+      }
+      items.unshift(item)
+      sync()
+      // One that flew arrives at full size and settles. With reduced motion,
+      // and whenever there was nowhere to fly from, it fades in.
+      renderStack(item, flies ? 'landed' : 'appeared')
+      if (gallery.open) renderGallery(`${item.kind} added.`)
       return items.length
     },
 

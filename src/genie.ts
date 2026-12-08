@@ -22,14 +22,14 @@ export interface Flight {
   duration?: number
 }
 
-const DURATION = 640
+const DURATION = 460
 
 // How the time is shared out, as fractions of the whole flight. The sides
 // finish bending first, the bottom edge reaches the target next, and the top
 // edge sets off a little late and arrives last.
-const BEND_END = 0.42
-const PULL_END = 0.62
-const SLIDE_START = 0.16
+const BEND_END = 0.4
+const PULL_END = 0.6
+const SLIDE_START = 0.08
 
 // No more rows than this are drawn per frame. A taller picture is drawn in
 // rows two or more device pixels high.
@@ -41,7 +41,10 @@ const MAX_DENSITY = 2
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 const lerp = (from: number, to: number, amount: number) => from + (to - from) * amount
 const easeInOut = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t)
-const easeIn = (t: number) => t * t * (0.4 + 0.6 * t)
+const easeIn = (t: number) => t * t
+// Under way from the first frame, so the picture is seen to move as soon as
+// the shutter is pressed.
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
 
 /**
  * True when the target is far enough below the top of the picture for the
@@ -119,7 +122,7 @@ export function fly(flight: Flight): Promise<void> {
   const sway = (y: number) => easeInOut(clamp01((y - from.top) / curveSpan))
 
   function draw(t: number): void {
-    const bend = easeInOut(clamp01(t / BEND_END))
+    const bend = easeOut(clamp01(t / BEND_END))
     const pull = easeInOut(clamp01(t / PULL_END))
     const slide = easeIn(clamp01((t - SLIDE_START) / (1 - SLIDE_START)))
     const cut = easeInOut(clamp01((t - 0.35) / 0.65))

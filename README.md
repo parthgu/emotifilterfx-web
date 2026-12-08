@@ -159,5 +159,6 @@ you were.
 | `src/capture.ts`, `src/capture.css` | Photo and video capture, and its controls |
 | `src/gallery.ts`, `src/gallery.css` | The stack of captures, the gallery and the larger view |
 | `src/genie.ts` | The genie effect that carries a capture to the stack |
+| `src/png.ts`, `src/png-worker.ts` | Writes a photo's file on a worker thread, so a busy page does not hold it up |
 | `public/models/` | The face tracking model |
 | `scripts/copy-wasm.mjs` | Copies MediaPipe's runtime into `public/wasm` before dev and build |

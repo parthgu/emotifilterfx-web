@@ -1,6 +1,7 @@
 import './capture.css'
 import { copyPicture, setupGallery } from './gallery.ts'
 import type { Kind } from './gallery.ts'
+import { preparePng, writePng } from './png.ts'
 
 /** Longest video, in seconds. Recording stops by itself when it gets there. */
 const MAX_SECONDS = 15
@@ -74,6 +75,7 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
   frame.append(flash, note)
 
   const gallery = setupGallery()
+  preparePng()
   const videoType = pickVideoType(canvas)
   let mode: Mode = 'photo'
   let recording: Recording | null = null
@@ -126,28 +128,41 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
   }
 
   /**
-   * Hands a finished photo or video to the gallery. `picture` is a copy of
-   * the canvas from the moment of capture. While the picture is on screen the
-   * copy flies from it to the stack in the corner of the window.
+   * Hands a photo or video to the gallery. `picture` is a copy of the canvas
+   * from the moment of capture. While the picture is on screen the copy flies
+   * from it to the stack in the corner of the window, starting at once: a
+   * photo's `file` is a promise, because the file is still being written.
    */
-  function keep(file: File, kind: Kind, picture: HTMLCanvasElement, seconds?: number): void {
-    const onScreen = frame.getClientRects().length > 0
-    const count = gallery.add({
-      file,
-      kind,
-      picture,
-      seconds,
-      from: onScreen
-        ? {
-            rect: frame.getBoundingClientRect(),
-            radius: parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 0,
-          }
-        : null,
-    })
-    const text = `${kind} added to your captures. ${count} in total.`
-    // The status line here is hidden along with the camera screen.
-    if (onScreen) announce(text)
-    else gallery.announce(text)
+  function keep(
+    file: File | Promise<File | null>,
+    kind: Kind,
+    picture: HTMLCanvasElement,
+    seconds?: number,
+  ): void {
+    const showing = () => frame.getClientRects().length > 0
+    void gallery
+      .add({
+        file,
+        kind,
+        picture,
+        seconds,
+        from: showing()
+          ? {
+              rect: frame.getBoundingClientRect(),
+              radius: parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 0,
+            }
+          : null,
+      })
+      .then((count) => {
+        if (count === null) {
+          if (showing()) say('Could not take the photo')
+          return
+        }
+        const text = `${kind} added to your captures. ${count} in total.`
+        // The status line here is hidden along with the camera screen.
+        if (showing()) announce(text)
+        else gallery.announce(text)
+      })
   }
 
   function takePhoto(): void {
@@ -161,17 +176,15 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
       easing: 'ease-out',
     })
 
-    // toBlob copies the canvas as it is now and encodes it at full resolution.
-    // The copy for the gallery is taken in the same instant, so the two match.
+    // The canvas is copied as it is now. The copy sets off for the stack
+    // straight away, and the file is written from it at full resolution.
     const picture = copyPicture(canvas)
-    canvas.toBlob((blob) => {
+    const name = fileName('png')
+    const file = writePng(picture).then((blob) => {
       takingPhoto = false
-      if (!blob) {
-        say('Could not take the photo')
-        return
-      }
-      keep(new File([blob], fileName('png'), { type: 'image/png' }), 'Photo', picture)
-    }, 'image/png')
+      return blob ? new File([blob], name, { type: 'image/png' }) : null
+    })
+    keep(file, 'Photo', picture)
   }
 
   function showElapsed(seconds: number): void {
