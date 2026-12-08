@@ -1,0 +1,234 @@
+/* ---------- The vertical picture on a phone-sized window ---------- */
+
+/* main.ts sets data-picture='tall' on the body while the camera's picture is
+   the vertical one; portrait.ts decides when that is. The page is then laid
+   out like a phone's camera: the picture fills the window under the
+   navigation bar, and the controls that sit around a wide picture lie over
+   this one. Nothing here applies to a wide picture, or to a photo or video
+   file. Colours come from style.css. */
+
+body[data-picture='tall'] {
+  --tall-edge: 8px;
+  --tall-foot: max(var(--tall-edge), env(safe-area-inset-bottom));
+  /* The room under the navigation bar, and the 9:16 picture that fits it. */
+  --tall-room: calc(100dvh - var(--nav-height) - var(--tall-edge) - var(--tall-foot));
+  --tall-height: min(var(--tall-room), calc((100vw - 2 * var(--tall-edge)) * 16 / 9));
+  --tall-width: calc(var(--tall-height) * 9 / 16);
+  /* The shutter's gap from the bottom of the picture, and how far up the
+     picture the shutter and the Photo / Video switch reach. */
+  --shutter-edge: 14px;
+  --controls-reach: calc(var(--shutter-edge) + 64px + 12px + 32px);
+}
+
+/* Without the Photo / Video switch there is only the shutter. */
+body[data-picture='tall']:has(.capture[data-video='off']) {
+  --controls-reach: calc(var(--shutter-edge) + 64px);
+}
+
+/* The picture, the controls and the hint share one cell, the size of the
+   picture, so the last two can be placed against its edges. */
+body[data-picture='tall'] .stage {
+  display: grid;
+  grid-template: auto / minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  padding: var(--tall-edge) var(--tall-edge) var(--tall-foot);
+}
+
+body[data-picture='tall'] .stage > * {
+  grid-area: 1 / 1;
+}
+
+body[data-picture='tall'] .frame {
+  width: var(--tall-width);
+}
+
+/* ---------- The shutter and the Photo / Video switch ---------- */
+
+/* Over the bottom of the picture, in white and the dark capsule material of
+   the status label, since the page colours cannot be read over a picture. */
+body[data-picture='tall'] .capture {
+  --switch-track: rgba(28, 28, 30, 0.72);
+  --switch-selected: rgba(255, 255, 255, 0.22);
+  align-self: end;
+  justify-self: center;
+  z-index: 1;
+  height: auto;
+  margin-bottom: var(--shutter-edge);
+  gap: 12px;
+}
+
+/* capture.css moves the switch beside the shutter in a short window. Here it
+   stays above it. */
+body[data-picture='tall'] .capture-top {
+  position: static;
+}
+
+body[data-picture='tall'] .switch,
+body[data-picture='tall'] .capture-time {
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+body[data-picture='tall'] .switch span {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+body[data-picture='tall'] .switch input:checked + span {
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* White, like the filter picker's: the accent blue is hard to see here. */
+body[data-picture='tall'] .switch input:focus-visible + span {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+body[data-picture='tall'] .capture-time {
+  height: 32px;
+  padding: 0 14px 0 12px;
+  border-radius: 980px;
+  background: var(--switch-track);
+  color: #ffffff;
+  font-size: 14px;
+}
+
+/* A soft shadow keeps the white ring readable over a bright picture. */
+body[data-picture='tall'] .shutter {
+  color: #ffffff;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.35));
+}
+
+body[data-picture='tall'] .shutter:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+body[data-picture='tall'] .capture[data-state='recording'] .ring {
+  stroke: rgba(255, 255, 255, 0.4);
+}
+
+/* ---------- The filter picker, and what stops above it ---------- */
+
+/* The picker moves up to sit above the switch, and the hint sits above the
+   picker. The debug panel and the capture messages stop above --picker-reach,
+   which here takes in the hint, so they move up too. */
+body[data-picture='tall'] .frame {
+  --picker-edge: calc(var(--controls-reach) + 10px);
+  --hint-room: 46px;
+  --picker-reach: calc(var(--picker-edge) + var(--picker-height) + var(--hint-room));
+}
+
+body[data-picture='tall'] .picker {
+  max-width: calc(100% - 20px);
+}
+
+/* The narrowest phones have a picture narrower than the debug panel with
+   its measurements open, which then scrolls sideways. */
+body[data-picture='tall'] #debug-panel {
+  max-width: calc(100% - 20px);
+}
+
+/* ---------- The hint ---------- */
+
+/* White text over the picture, just above the filter picker it describes,
+   in place of the line under a wide picture. */
+body[data-picture='tall'] .stage .hint {
+  align-self: end;
+  z-index: 1;
+  height: auto;
+  max-width: calc(var(--tall-width) - 36px);
+  /* Above the picker: its gap from the switch, its height (--picker-height
+     in picker.css, which is out of reach from here) and a gap of its own. */
+  margin: 0 0 calc(var(--controls-reach) + 10px + 42px + 10px);
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 10px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* During calibration the picker is away, and the hint takes its place. */
+body[data-picture='tall'] .frame[data-calibrating] ~ .hint {
+  margin-bottom: calc(var(--controls-reach) + 14px);
+}
+
+/* The introduction sits in the part of the picture above that. */
+body[data-picture='tall'] .calibration-intro {
+  padding-bottom: calc(var(--controls-reach) + 60px);
+}
+
+/* On the narrowest phones the hint runs to three lines. */
+@media (max-width: 340px) {
+  body[data-picture='tall'] .frame {
+    --hint-room: 64px;
+  }
+}
+
+/* The shortest phones have no room for the hint beside the calibration
+   step, which says the same in its own words. The introduction takes the
+   whole picture, and the shutter and switch, which wait for the step to
+   end, make way for it. */
+@media (max-height: 520px) {
+  body[data-picture='tall'] .frame[data-calibrating] ~ .hint,
+  body[data-picture='tall'] .frame:has(.calibration-intro:not([hidden])) ~ .capture {
+    visibility: hidden;
+  }
+
+  body[data-picture='tall'] .calibration-intro {
+    padding-bottom: 14px;
+  }
+
+  body[data-picture='tall'] .calibration-intro-title {
+    font-size: 18px;
+  }
+
+  body[data-picture='tall'] .calibration-intro-body {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+}
+
+/* A vertical picture is only shorter than this when a phone is turned on
+   its side during a recording, which keeps the picture's shape until it
+   ends. There is no room for the hint then. */
+@media (max-height: 440px) {
+  body[data-picture='tall'] .frame {
+    --hint-room: 0px;
+  }
+
+  body[data-picture='tall'] .stage .hint {
+    visibility: hidden;
+  }
+}
+
+/* ---------- The capture stack ---------- */
+
+/* Beside the shutter and level with it, in the corner of the picture, where
+   a phone's camera keeps the last photo. */
+body[data-picture='tall'] .capture-stack {
+  /* Measured from the top left, which stays put if something makes the page
+     wider than the window. */
+  right: auto;
+  bottom: auto;
+  left: calc(50vw + var(--tall-width) / 2 - 16px - var(--stack-size));
+  top: calc(
+    var(--nav-height) + var(--tall-edge) + (var(--tall-room) + var(--tall-height)) / 2 -
+      var(--shutter-edge) - 32px - var(--stack-size) / 2
+  );
+}
+
+/* ---------- Thumbnails of vertical captures ---------- */
+
+/* A square thumbnail shows the middle of a picture, and in a vertical one
+   the face is above the middle. This shows the part a third of the way down.
+   A wide picture is only ever cut at its sides, so it is not changed. */
+.capture-stack-thumb,
+.gallery-tile img {
+  object-position: 50% 30%;
+}

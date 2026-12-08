@@ -37,6 +37,12 @@ interface Recording {
 }
 
 export interface Capture {
+  /**
+   * True from the start of a video recording until its file is complete. The
+   * canvas must keep its size for that long: a recording that changes size
+   * partway is a broken file in most players.
+   */
+  readonly recording: boolean
   /** Call when the camera is turned off: ends any recording and clears messages. */
   stop(): void
 }
@@ -88,6 +94,8 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
   const videoType = pickVideoType(canvas)
   let mode: Mode = 'photo'
   let recording: Recording | null = null
+  /** True while a recorder that has been stopped is still writing its file. */
+  let finishing = false
   let takingPhoto = false
   let noteTimer = 0
 
@@ -241,6 +249,7 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
       stopRecording()
     })
     recorder.addEventListener('stop', () => {
+      finishing = false
       endStream()
       const type = videoType.split(';')[0]
       const file = new File(chunks, fileName(type === 'video/mp4' ? 'mp4' : 'webm'), { type })
@@ -288,7 +297,11 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
     recording = null
     clearInterval(ticker)
     progress.cancel()
-    if (recorder.state !== 'inactive') recorder.stop()
+    if (recorder.state !== 'inactive') {
+      // The file is complete when the recorder's `stop` event arrives.
+      finishing = true
+      recorder.stop()
+    }
     render()
     announce('Recording stopped')
   }
@@ -315,6 +328,9 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
   render()
 
   return {
+    get recording() {
+      return recording !== null || finishing
+    },
     stop() {
       stopRecording()
       clearNote()
