@@ -32,12 +32,14 @@ Neither `?debug=` option changes the remembered choice.
 
 ## What is stored in the browser
 
-Both are in `localStorage`, and neither is sent anywhere.
+Both are in `localStorage`, and neither is sent anywhere. Before the rename to Facey they
+were `emotifilterfx.baseline` and `emotifilterfx.debug`; a value under an old key is moved
+to the new key the first time it is read (`src/storage.ts`).
 
 | Key | What it holds | Written by |
 | --- | --- | --- |
-| `emotifilterfx.baseline` | The resting face from [calibration](calibration.md) | `src/calibration.ts` |
-| `emotifilterfx.debug` | `1` while the debug view is switched on | `src/debug.ts` |
+| `facey.baseline` | The resting face from [calibration](calibration.md) | `src/calibration.ts` |
+| `facey.debug` | `1` while the debug view is switched on | `src/debug.ts` |
 
 Captured photos and videos are not stored. They are held in the tab's memory until they
 are saved or the tab closes.
@@ -69,7 +71,7 @@ are saved or the tab closes.
 ## Deployment
 
 `.github/workflows/deploy.yml` builds the site and publishes it to GitHub Pages on every
-push to `main`. It is served at https://parthgu.github.io/emotifilterfx-web/.
+push to `main`. It is served at https://parthgu.github.io/facey/.
 
 `vite.config.ts` sets a relative base, so the built site works from any path.
 

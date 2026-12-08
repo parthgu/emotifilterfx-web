@@ -90,7 +90,7 @@ Closing or reloading the tab loses the captures that were not saved. Browsers th
 warn about that do so while any capture is unsaved. Phone browsers mostly cannot, so
 save before leaving.
 
-Files are named like `emotifilterfx-2026-12-07-153012.png`.
+Files are named like `facey-2026-12-07-153012.png`.
 
 ## Keyboard
 

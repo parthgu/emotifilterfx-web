@@ -5,6 +5,7 @@ import { fromRest } from './calibration.ts'
 import type { Baseline } from './calibration.ts'
 import { EXPRESSIONS, RULES } from './emotion.ts'
 import type { EmotionTracker, Expression, ExpressionScores } from './emotion.ts'
+import { readStored } from './storage.ts'
 
 /** What the debug view is told about each frame the render loop draws. */
 export interface DebugFrame {
@@ -69,7 +70,7 @@ const SIDE_B = 454
 const FOREHEAD = 10
 const POINTS = 478
 
-const STORAGE_KEY = 'emotifilterfx.debug'
+const STORAGE_KEY = 'facey.debug'
 
 // Numbers are rewritten a few times a second so they can be read; the bars
 // and the marks on the face move every frame.
@@ -85,7 +86,7 @@ const NO_VALUE = '–'
 
 function loadChoice(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === '1'
+    return readStored(STORAGE_KEY) === '1'
   } catch {
     return false
   }

@@ -1,4 +1,5 @@
 import type { ExpressionScores } from './emotion.ts'
+import { readStored } from './storage.ts'
 
 /**
  * Calibration: a person's resting face, and judging expressions against it.
@@ -103,7 +104,7 @@ export class BaselineSampler {
   }
 }
 
-const STORAGE_KEY = 'emotifilterfx.baseline'
+const STORAGE_KEY = 'facey.baseline'
 const STORAGE_VERSION = 1
 
 function isBaseline(value: unknown): value is Baseline {
@@ -122,7 +123,7 @@ function isBaseline(value: unknown): value is Baseline {
  */
 export function loadBaseline(): Baseline | null {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as unknown
+    const stored = JSON.parse(readStored(STORAGE_KEY) ?? 'null') as unknown
     if (typeof stored !== 'object' || stored === null) return null
     const { version, rest } = stored as { version?: unknown; rest?: unknown }
     return version === STORAGE_VERSION && isBaseline(rest) ? rest : null
