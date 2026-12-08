@@ -56,6 +56,10 @@ const PILE = 3
 const THUMB_SIDE = 320
 /** Pause between files when saving several, which browsers need to keep them all. */
 const SAVE_GAP_MS = 350
+/** How long a press on a capture has to last to start selecting. */
+const HOLD_MS = 500
+/** A press that travels further than this, in pixels, is a scroll or a drag and not a hold. */
+const HOLD_SLOP = 10
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -141,10 +145,26 @@ function counted(count: number, one: string): string {
   return `${count} ${one}${count === 1 ? '' : 's'}`
 }
 
+function svg(className: string, viewBox: string, ...shapes: SVGElement[]): SVGSVGElement {
+  const node = document.createElementNS(SVG, 'svg')
+  node.setAttribute('class', className)
+  node.setAttribute('viewBox', viewBox)
+  node.setAttribute('aria-hidden', 'true')
+  node.append(...shapes)
+  return node
+}
+
+function shape(tag: 'circle' | 'path', attributes: Record<string, string>): SVGElement {
+  const node = document.createElementNS(SVG, tag)
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value)
+  return node
+}
+
 /**
  * Keeps this visit's photos and videos: a small stack of thumbnails in the
  * bottom right corner, a gallery of all of them that the stack opens, and a
- * larger view of one with the things to do with it.
+ * larger view of one with the things to do with it. Pressing and holding a
+ * capture in the gallery starts selecting, to save or delete several at once.
  *
  * Captures are held in memory and nowhere else. They are gone when the tab
  * closes, so the browser is asked to warn before leaving while any has not
@@ -211,12 +231,42 @@ export function setupGallery(): Gallery {
   const gallery = el('dialog', 'gallery')
   gallery.setAttribute('aria-labelledby', 'gallery-title')
   const galleryBar = el('header', 'gallery-bar')
+  // Names the dialog all the time, and is seen except while selecting.
   const galleryTitle = el('h2', 'gallery-title', 'Captures')
   galleryTitle.id = 'gallery-title'
-  // These two use the page's ordinary text button, as the navigation bar does.
+  // The text buttons are the page's ordinary one, as in the navigation bar.
+  const browseActions = el('div', 'gallery-actions')
+  // Pressing and holding a capture does the same. This is the way in from
+  // the keyboard and for screen readers, which have no press and hold.
+  const selectButton = button('text-button', 'Select')
   const saveAll = button('text-button', 'Save all')
-  const galleryDone = button('text-button', 'Done')
-  galleryBar.append(galleryTitle, saveAll, galleryDone)
+  const galleryClose = button('gallery-close', '')
+  galleryClose.setAttribute('aria-label', 'Close')
+  galleryClose.append(svg('', '0 0 32 32', shape('path', { d: 'M11 11 21 21M21 11 11 21' })))
+  browseActions.append(selectButton, saveAll, galleryClose)
+
+  // While selecting, the title gives way to the number selected and the
+  // actions to the ones for the selection.
+  const selectedCount = el('p', 'gallery-title')
+  const selectActions = el('div', 'gallery-actions')
+  const saveSelected = button('text-button', 'Save')
+  const deleteSelected = button('text-button gallery-danger', 'Delete')
+  const cancelSelect = button('text-button', 'Cancel')
+  selectActions.append(saveSelected, deleteSelected, cancelSelect)
+
+  // And both give way to this while a delete waits to be confirmed.
+  const galleryConfirm = el('div', 'gallery-confirm')
+  galleryConfirm.setAttribute('role', 'group')
+  const galleryQuestion = el('p', 'gallery-question')
+  galleryQuestion.id = 'gallery-question'
+  galleryConfirm.setAttribute('aria-labelledby', 'gallery-question')
+  const confirmActions = el('div', 'gallery-actions')
+  const keepSelected = button('text-button', 'Cancel')
+  const confirmDeleteSelected = button('text-button gallery-danger', 'Delete')
+  confirmActions.append(keepSelected, confirmDeleteSelected)
+  galleryConfirm.append(galleryQuestion, confirmActions)
+
+  galleryBar.append(galleryTitle, browseActions, selectedCount, selectActions, galleryConfirm)
   const summary = el('p', 'gallery-summary')
   summary.setAttribute('role', 'status')
   const grid = el('ul', 'gallery-grid')
@@ -228,6 +278,36 @@ export function setupGallery(): Gallery {
     open: HTMLButtonElement
   }
   const tiles = new Map<number, Tile>()
+
+  /** Choosing captures to save or delete together, in place of opening them. */
+  let selecting = false
+  const selected = new Set<Item>()
+  /** Waiting for a yes or no to deleting the selected captures. */
+  let askingAboutSelected = false
+  /** Files are going out one after another, from Save all or from the selection. */
+  let saving = false
+
+  /** A press on a tile that may turn out to be a hold. */
+  let press: { item: Item; pointer: number; x: number; y: number; timer: number } | null = null
+  /** The press under way has counted as a hold, so the click that ends it must not count too. */
+  let held = false
+  /** The last press was a finger or a pen, whose long press brings up the browser's menu. */
+  let byTouch = false
+
+  function forgetPress(): void {
+    if (!press) return
+    clearTimeout(press.timer)
+    press = null
+  }
+
+  function hold(): void {
+    if (!press) return
+    const { item } = press
+    forgetPress()
+    held = true
+    if (selecting) toggle(item)
+    else startSelecting(item)
+  }
 
   function describe(item: Item): string {
     const parts: string[] = [item.kind]
@@ -246,25 +326,79 @@ export function setupGallery(): Gallery {
     open.append(image)
     if (item.seconds !== null) open.append(el('span', 'gallery-length', length(item.seconds)))
 
-    const saved = document.createElementNS(SVG, 'svg')
-    saved.setAttribute('class', 'gallery-saved')
-    saved.setAttribute('viewBox', '0 0 18 18')
-    saved.setAttribute('aria-hidden', 'true')
-    const disc = document.createElementNS(SVG, 'circle')
-    disc.setAttribute('cx', '9')
-    disc.setAttribute('cy', '9')
-    disc.setAttribute('r', '9')
-    const tick = document.createElementNS(SVG, 'path')
-    tick.setAttribute('d', 'M5 9.4 7.8 12.2 13 6.2')
-    saved.append(disc, tick)
-    open.append(saved)
+    open.append(
+      svg(
+        'gallery-saved',
+        '0 0 18 18',
+        shape('circle', { cx: '9', cy: '9', r: '9' }),
+        shape('path', { d: 'M5 9.4 7.8 12.2 13 6.2' }),
+      ),
+      // Seen only while selecting: an empty ring, filled and ticked once chosen.
+      svg(
+        'gallery-tick',
+        '0 0 22 22',
+        shape('circle', { cx: '11', cy: '11', r: '10.25' }),
+        shape('path', { d: 'M7 11.4 9.8 14.2 15 8.2' }),
+      ),
+    )
 
-    open.addEventListener('click', () => openViewer(item))
+    open.addEventListener('pointerdown', (event) => {
+      forgetPress()
+      held = false
+      byTouch = event.pointerType !== 'mouse'
+      // The main button or a finger only. Control and a click is a right click on a Mac.
+      if (!event.isPrimary || event.button !== 0 || event.ctrlKey) return
+      press = {
+        item,
+        pointer: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        timer: window.setTimeout(hold, HOLD_MS),
+      }
+    })
+    open.addEventListener('pointermove', (event) => {
+      if (!press || event.pointerId !== press.pointer) return
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > HOLD_SLOP) forgetPress()
+    })
+    // The browser cancels the press when it takes the finger for a scroll.
+    for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
+      open.addEventListener(end, forgetPress)
+    }
+    open.addEventListener('contextmenu', (event) => {
+      // A right click keeps its menu.
+      if (!byTouch) {
+        forgetPress()
+        return
+      }
+      // A long press with a finger would bring up the browser's menu for the
+      // picture. Android sends this a little before HOLD_MS is up and sends no
+      // click afterwards, so it is taken as the hold.
+      event.preventDefault()
+      hold()
+    })
+    open.addEventListener('click', () => {
+      if (held) {
+        held = false
+        return
+      }
+      if (selecting) toggle(item)
+      else openViewer(item)
+    })
     root.append(open)
     return { root, open }
   }
 
-  /** Brings the grid, its summary line and Save all up to date. `news` is said first. */
+  /** `3 photos`, `1 video`, or `2 captures` for a mix. */
+  function several(list: Item[]): string {
+    const alike = list.every((item) => item.kind === list[0].kind)
+    return counted(list.length, alike && list[0] ? list[0].kind.toLowerCase() : 'capture')
+  }
+
+  function selection(): Item[] {
+    return items.filter((item) => selected.has(item))
+  }
+
+  /** Brings the grid, the bar and the summary line up to date. `news` is said first. */
   function renderGallery(news = ''): void {
     for (const [id, tile] of tiles) {
       if (items.some((item) => item.id === id)) continue
@@ -283,6 +417,9 @@ export function setupGallery(): Gallery {
         grid.prepend(tile.root)
       }
       tile.open.toggleAttribute('data-kept', item.kept)
+      // While selecting, a tile is a switch: pressed is selected.
+      if (selecting) tile.open.setAttribute('aria-pressed', String(selected.has(item)))
+      else tile.open.removeAttribute('aria-pressed')
       const seconds =
         item.seconds === null ? '' : `, ${counted(Math.max(1, Math.round(item.seconds)), 'second')}`
       tile.open.setAttribute(
@@ -291,15 +428,85 @@ export function setupGallery(): Gallery {
       )
     }
 
+    grid.toggleAttribute('data-selecting', selecting)
+
+    galleryTitle.hidden = selecting
+    browseActions.hidden = selecting
+    selectedCount.hidden = selectActions.hidden = !selecting || askingAboutSelected
+    galleryConfirm.hidden = !askingAboutSelected
+    selectedCount.textContent = selected.size === 0 ? 'Select' : `${selected.size} selected`
+    const noneToSave = selected.size === 0 || saving
+    const noneToDelete = selected.size === 0
+    // A button that is switched off drops the keyboard focus, so move it first.
+    const focused = document.activeElement
+    if ((noneToSave && focused === saveSelected) || (noneToDelete && focused === deleteSelected)) {
+      cancelSelect.focus()
+    }
+    saveSelected.disabled = noneToSave
+    deleteSelected.disabled = noneToDelete
+
     const waiting = items.filter((item) => !item.kept).length
+    // The same line while selecting. A different one could take more or fewer
+    // rows, and move the grid under the finger that is holding a tile.
     const state =
       waiting === 0
         ? 'All saved. These copies stay here until the tab is closed.'
         : `${waiting} not saved. Captures are kept in this tab only, and are gone when it closes.`
-    summary.textContent = news ? `${news} ${state}` : state
+    const line = news ? `${news} ${state}` : state
+    // Written only when it changes, so that it is not read out again.
+    if (summary.textContent !== line) summary.textContent = line
 
-    if (waiting === 0 && document.activeElement === saveAll) galleryDone.focus()
-    saveAll.disabled = waiting === 0
+    const nothingToSave = waiting === 0 || saving
+    if (nothingToSave && document.activeElement === saveAll) galleryClose.focus()
+    saveAll.disabled = nothingToSave
+  }
+
+  /** Starts selecting, with the capture that was held, if one was. */
+  function startSelecting(first?: Item): void {
+    selecting = true
+    selected.clear()
+    if (first) selected.add(first)
+    const fromButton = document.activeElement === selectButton
+    renderGallery()
+    // The button has gone, and the tiles are what there is to press now.
+    if (fromButton) focusTile(0)
+  }
+
+  /** Back to pressing a capture to open it. Every capture is kept. `news` is said. */
+  function stopSelecting(news = ''): void {
+    const lostFocus =
+      selectActions.contains(document.activeElement) ||
+      galleryConfirm.contains(document.activeElement)
+    selecting = false
+    askingAboutSelected = false
+    selected.clear()
+    forgetPress()
+    renderGallery(news)
+    if (lostFocus && gallery.open) selectButton.focus()
+  }
+
+  function toggle(item: Item): void {
+    if (askingAboutSelected) return
+    if (!selected.delete(item)) selected.add(item)
+    renderGallery()
+  }
+
+  function askAboutSelected(asking: boolean): void {
+    askingAboutSelected = asking
+    renderGallery()
+    if (asking) keepSelected.focus()
+    else deleteSelected.focus()
+  }
+
+  /**
+   * Undoes one step: out of the question about deleting, then out of
+   * selecting. False when there was nothing to undo, and the gallery can close.
+   */
+  function stepBack(): boolean {
+    if (askingAboutSelected) askAboutSelected(false)
+    else if (selecting) stopSelecting()
+    else return false
+    return true
   }
 
   function focusTile(index: number): void {
@@ -327,12 +534,41 @@ export function setupGallery(): Gallery {
   }
 
   stack.addEventListener('click', openGallery)
-  galleryDone.addEventListener('click', () => gallery.close())
-  gallery.addEventListener('click', (event) => {
-    // A click on the dialog itself is a click on the dimmed page around it.
-    if (event.target === gallery) gallery.close()
+  galleryClose.addEventListener('click', () => gallery.close())
+  // A click on the dialog itself is a click on the dimmed page around it.
+  // The browser reports one there too when a press begins on a tile or a
+  // button and ends somewhere else in the gallery, as a hold that wanders
+  // does. That one must not close it, so the press has to begin outside too.
+  let pressedOutside = false
+  gallery.addEventListener('pointerdown', (event) => {
+    pressedOutside = event.target === gallery
   })
+  gallery.addEventListener('click', (event) => {
+    if (event.target === gallery && pressedOutside) gallery.close()
+  })
+  // Escape leaves selecting before it closes the gallery. Stopping the key
+  // stops the browser closing the dialog; `cancel` is for the ways of closing
+  // that have no key, such as the back gesture on Android.
+  gallery.addEventListener('keydown', (event) => {
+    // A click made from the keyboard is never the end of a hold.
+    held = false
+    byTouch = false
+    if (event.key === 'Escape' && stepBack()) event.preventDefault()
+  })
+  gallery.addEventListener('cancel', (event) => {
+    if (event.cancelable && stepBack()) event.preventDefault()
+  })
+  // A wheel or the keyboard can scroll the grid under a press that is not moving.
+  grid.addEventListener('scroll', forgetPress, { passive: true })
+  // Nothing in the grid is for dragging, least of all by a long press.
+  grid.addEventListener('dragstart', (event) => event.preventDefault())
+
+  selectButton.addEventListener('click', () => startSelecting())
+  cancelSelect.addEventListener('click', () => stopSelecting())
+
   gallery.addEventListener('close', () => {
+    // It opens next time ready to open captures, not part way through selecting.
+    if (selecting) stopSelecting()
     // Closing puts the focus back on the stack. With nothing left the stack
     // is hidden, and the focus would be lost.
     if (items.length > 0) return
@@ -341,24 +577,79 @@ export function setupGallery(): Gallery {
     announcer.textContent = parting
   })
 
-  let savingAll = false
+  /**
+   * Downloads these one after another, oldest first, and marks them saved.
+   * Resolves with the ones that were saved.
+   */
+  async function saveSeveral(list: Item[]): Promise<Item[]> {
+    saving = true
+    renderGallery()
+    const done: Item[] = []
+    for (const item of [...list].reverse()) {
+      // Deleted while the ones before it were being saved.
+      if (!items.includes(item)) continue
+      download(item.file)
+      item.kept = true
+      done.push(item)
+      await new Promise((resolve) => setTimeout(resolve, SAVE_GAP_MS))
+    }
+    saving = false
+    sync()
+    return done
+  }
+
   saveAll.addEventListener('click', () => {
-    if (savingAll) return
-    const waiting = items.filter((item) => !item.kept).reverse()
-    if (waiting.length === 0) return
-    savingAll = true
-    void (async () => {
-      for (const item of waiting) {
-        // Deleted while the ones before it were being saved.
-        if (!items.includes(item)) continue
-        download(item.file)
-        item.kept = true
-        await new Promise((resolve) => setTimeout(resolve, SAVE_GAP_MS))
-      }
-      savingAll = false
-      sync()
-      renderGallery(`${counted(waiting.length, 'capture')} saved.`)
-    })()
+    const waiting = items.filter((item) => !item.kept)
+    if (saving || waiting.length === 0) return
+    void saveSeveral(waiting).then((done) => {
+      renderGallery(`${counted(done.length, 'capture')} saved.`)
+    })
+  })
+
+  saveSelected.addEventListener('click', () => {
+    const chosen = selection()
+    if (saving || chosen.length === 0) return
+    void saveSeveral(chosen).then((done) => {
+      const news = `${several(done)} saved.`
+      // Still selecting what was saved: say so and go back to the gallery.
+      // If not, Cancel or Escape got there first and only the news is left.
+      if (selecting && chosen.every((item) => selected.has(item))) stopSelecting(news)
+      else renderGallery(news)
+    })
+  })
+
+  deleteSelected.addEventListener('click', () => {
+    const chosen = selection()
+    if (chosen.length === 0) return
+    const unsaved = chosen.filter((item) => !item.kept).length
+    const question =
+      chosen.length === 1
+        ? `Delete this ${chosen[0].kind.toLowerCase()}?`
+        : `Delete ${several(chosen)}?`
+    const warning =
+      unsaved === 0
+        ? ''
+        : chosen.length === 1
+          ? ' It has not been saved.'
+          : unsaved === chosen.length
+            ? ' They have not been saved.'
+            : unsaved === 1
+              ? ' 1 has not been saved.'
+              : ` ${unsaved} have not been saved.`
+    galleryQuestion.textContent = question + warning
+    askAboutSelected(true)
+  })
+
+  keepSelected.addEventListener('click', () => askAboutSelected(false))
+
+  confirmDeleteSelected.addEventListener('click', () => {
+    const chosen = selection()
+    // Where the first of them was, for the focus afterwards.
+    const index = chosen.length > 0 ? items.indexOf(chosen[0]) : 0
+    stopSelecting()
+    remove(chosen)
+    if (items.length === 0) gallery.close()
+    else focusTile(index)
   })
 
   // ---------- The larger view ----------
@@ -445,16 +736,19 @@ export function setupGallery(): Gallery {
     stageBox.replaceChildren()
   }
 
-  function remove(item: Item): void {
-    const index = items.indexOf(item)
-    if (index < 0) return
-    items.splice(index, 1)
-    // The larger view is the only thing that used the address.
-    if (viewing === item) clearViewer()
-    URL.revokeObjectURL(item.url)
+  function remove(list: Item[]): void {
+    const gone = list.filter((item) => items.includes(item))
+    if (gone.length === 0) return
+    for (const item of gone) {
+      items.splice(items.indexOf(item), 1)
+      selected.delete(item)
+      // The larger view is the only thing that used the address.
+      if (viewing === item) clearViewer()
+      URL.revokeObjectURL(item.url)
+    }
     sync()
     renderStack()
-    const news = `${item.kind} deleted.`
+    const news = gone.length === 1 ? `${gone[0].kind} deleted.` : `${several(gone)} deleted.`
     if (items.length === 0) parting = `${news} No captures left.`
     renderGallery(news)
   }
@@ -516,7 +810,7 @@ export function setupGallery(): Gallery {
 
   confirmDelete.addEventListener('click', () => {
     if (!viewing) return
-    remove(viewing)
+    remove([viewing])
     viewer.close()
   })
 

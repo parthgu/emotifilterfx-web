@@ -5,12 +5,15 @@
 :root {
   --sheet: #ffffff;
   --tile: rgba(0, 0, 0, 0.06);
+  /* The label of a button that deletes, dark enough to read on the sheet. */
+  --danger: #d70015;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --sheet: #1c1c1e;
     --tile: rgba(255, 255, 255, 0.08);
+    --danger: #ff6961;
   }
 }
 
@@ -193,19 +196,47 @@
   animation: fade-in 240ms var(--ease);
 }
 
+/* A title on the left and a set of actions on the right. Which title and
+   which set depends on whether captures are being opened or selected. */
 .gallery-bar {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   padding: 14px 20px 0;
 }
 
+/* The name of the gallery, or how many captures are selected. */
 .gallery-title {
+  min-width: 0;
   margin: 0 auto 0 0;
+  overflow: hidden;
   font-size: 19px;
   font-weight: 600;
+  /* The height of the buttons, so the bar is as tall with either. */
+  line-height: 32px;
   letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Spaced like the buttons in the navigation bar. */
+.gallery-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* As in the navigation bar, a label at the end of the row ends at the margin,
+   in line with the edge of the grid below. Its fill reaches past it. */
+.gallery-actions > .text-button:last-child {
+  margin-right: calc(-1 * var(--pad-x));
+}
+
+.gallery-bar .text-button {
+  white-space: nowrap;
 }
 
 .gallery-bar .text-button:disabled {
@@ -213,6 +244,106 @@
   opacity: 0.6;
   cursor: default;
   text-decoration: none;
+}
+
+.gallery-bar .gallery-danger {
+  color: var(--danger);
+}
+
+@media (hover: hover) {
+  .gallery-bar .gallery-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+  }
+}
+
+.gallery-bar .gallery-danger:active:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+
+/* Closes the gallery: an x on a disc as tall as the text buttons. The button
+   is larger than the disc, 44px each way, to be easy to hit with a finger;
+   the margins take that extra back so the disc ends at the margin. */
+.gallery-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -6px -6px -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 200ms var(--ease);
+}
+
+.gallery-close svg {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--tile);
+  fill: none;
+  stroke: currentColor;
+  /* The weight of the ticks on the tiles. */
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  transition: background-color 200ms var(--ease), transform 200ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .gallery-close:hover {
+    color: var(--text);
+  }
+
+  .gallery-close:hover svg {
+    background: color-mix(in srgb, var(--text) 11%, transparent);
+  }
+}
+
+.gallery-close:active {
+  color: var(--text);
+}
+
+/* A press answers at once, like a text button, and the disc gives a little. */
+.gallery-close:active svg {
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  transform: scale(0.94);
+  transition-duration: 0ms;
+}
+
+/* The ring goes round the disc, not round the larger square that is pressed. */
+.gallery-close:focus-visible {
+  outline: none;
+}
+
+.gallery-close:focus-visible svg {
+  outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+/* The question about deleting the selection, with its two answers. It takes
+   the whole bar, and the answers drop to a line of their own when it is long. */
+.gallery-confirm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+
+.gallery-question {
+  flex: 1 1 12em;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
 }
 
 .gallery-summary {
@@ -237,6 +368,10 @@
   gap: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A long press on a tile is a hold. On a phone it would otherwise start
+     selecting whatever text is nearest. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .gallery-tile {
@@ -251,6 +386,17 @@
   background: var(--tile);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  /* Pressing and holding a tile selects it. Without these a phone answers a
+     long press itself, with its menu for a picture or by selecting text. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 200ms var(--ease-out);
+}
+
+/* Gives under a press, which shows a hold has been felt before it counts. */
+.gallery-tile:active {
+  transform: scale(0.97);
 }
 
 .gallery-tile img {
@@ -258,6 +404,10 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* A press lands on the tile, never on the picture, so there is no picture
+     for the browser to offer to save, copy or drag. */
+  pointer-events: none;
+  -webkit-user-drag: none;
   transition: transform 360ms var(--ease-out);
 }
 
@@ -306,6 +456,70 @@
   stroke-linejoin: round;
 }
 
+/* While selecting, each tile has a ring in its free corner. A selected one
+   has the ring filled and ticked, and its picture washed out a little. */
+.gallery-tick {
+  display: none;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  /* Keeps the white ring in sight on a pale picture. */
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.4));
+}
+
+.gallery-grid[data-selecting] .gallery-tick {
+  display: block;
+}
+
+.gallery-tick circle {
+  fill: rgba(0, 0, 0, 0.16);
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  transition: fill 160ms var(--ease);
+}
+
+.gallery-tick path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+
+.gallery-tile[aria-pressed='true'] .gallery-tick circle {
+  fill: var(--accent);
+}
+
+.gallery-tile[aria-pressed='true'] .gallery-tick path {
+  opacity: 1;
+}
+
+/* The wash, over the picture and under the marks. */
+.gallery-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--ease);
+}
+
+.gallery-tile[aria-pressed='true']::before {
+  opacity: 0.3;
+}
+
+.gallery-length,
+.gallery-saved,
+.gallery-tick {
+  z-index: 2;
+}
+
 /* A phone has no room for a sheet with the page showing around it. */
 @media (max-width: 600px) {
   .gallery {
@@ -331,6 +545,19 @@
     gap: 6px;
     padding: 12px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
       max(16px, env(safe-area-inset-left));
+  }
+}
+
+/* On the narrowest phones the count and its three actions only just fit. */
+@media (max-width: 360px) {
+  .gallery-title {
+    font-size: 17px;
+  }
+
+  .gallery-bar .text-button {
+    --pad-x: 8px;
+    /* Keeps the focus ring off the label next door. */
+    outline-offset: 1px;
   }
 }
 
@@ -503,9 +730,19 @@
 @media (prefers-reduced-motion: reduce) {
   .capture-stack,
   .capture-stack-thumb,
+  .gallery-tile,
   .gallery-tile img,
+  .gallery-tile::before,
+  .gallery-tick circle,
+  .gallery-tick path,
+  .gallery-close svg,
   .viewer-button {
     transition: none;
+  }
+
+  .gallery-tile:active,
+  .gallery-close:active svg {
+    transform: none;
   }
 
   /* No flight and no settling: a new thumbnail only fades in. */
