@@ -8,7 +8,7 @@
 // by hand, since the app has no framework. `blobatar/internal` is the entry
 // point meant for those adapters, which is why package.json pins the version.
 
-import { happy, idle, mad, sad, surprised, wink } from 'blobatar/expression'
+import { happy, idle, love, mad, sad, surprised, wink } from 'blobatar/expression'
 import { gaze } from 'blobatar/gaze'
 import type { Gaze } from 'blobatar/gaze'
 import { _parts } from 'blobatar/internal'
@@ -54,12 +54,16 @@ interface Mood {
   eyes: string
 }
 
-// The app's own six, in the order hero-blobs.css places them: its accent blue
-// for a resting face (the app icon) and the five expression colours from
-// style.css. The resting face has one of the two smallest places: no mood is
-// the star. Each blobatar is seeded with `emotifilterfx-` and its name.
+// The mascot: the app's accent blue, resting, as on the app icon. It stands
+// beside the wordmark (drawLogo) and is kept out of the floating six, so it
+// is never seen twice on the opening screen.
+const MASCOT: Mood = { name: 'idle', pose: idle, shape: 0.11, body: '#0071e3', eyes: WHITE } // round
+
+// The app's six expressions, in the order hero-blobs.css places them, in
+// their colours from style.css. Kiss has one of the two smallest places: no
+// mood is the star. Each blobatar is seeded with `emotifilterfx-` and its name.
 const MOODS: Mood[] = [
-  { name: 'idle', pose: idle, shape: 0.11, body: '#0071e3', eyes: WHITE }, // round
+  { name: 'kiss', pose: love, shape: 0.82, body: '#ff7eb6', eyes: INK }, // cloud
   { name: 'angry', pose: mad, shape: 0.99, body: '#ff453a', eyes: INK }, // triangle
   { name: 'happy', pose: happy, shape: 0.965, body: '#ffd60a', eyes: INK }, // sun
   { name: 'surprised', pose: surprised, shape: 0.93, body: '#ff9f0a', eyes: INK }, // hexagon
@@ -81,7 +85,8 @@ function draw(mood: Mood): SVGSVGElement {
   for (const [property, value] of Object.entries(parts.vars ?? {})) {
     svg.style.setProperty(property, value)
   }
-  // The mad pose tints the colours it is given; these put the exact ones back.
+  // The mad and love poses tint the colours they are given; these put the
+  // exact ones back.
   svg.style.setProperty('--mo-head', mood.body)
   svg.style.setProperty('--mo-eye', mood.eyes)
   // Registered as 0, so nothing turns without it.
@@ -117,7 +122,7 @@ function fitFace(svg: SVGSVGElement): void {
  * not follow the pointer: no gaze driver is started for it.
  */
 export function drawLogo(place: HTMLElement): void {
-  const svg = draw(MOODS[0])
+  const svg = draw(MASCOT)
   place.append(svg)
   fitFace(svg)
 }
