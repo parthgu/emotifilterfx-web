@@ -112,12 +112,13 @@ export function setupHeroBlobs(): void {
   let following: AbortController | null = null
 
   function sync(): void {
-    // The blobs leave as soon as the camera or a file is asked for, which is
-    // when main.ts disables the Start camera button, so they are usually gone
-    // by the time the picture shows. If asking fails, the button comes back
-    // on and so do they.
+    // The blobs leave as soon as the camera or a file is asked for, so they
+    // are usually gone by the time the picture shows. The Start camera button
+    // says when: it is busy while the camera starts and disabled while a file
+    // opens. If asking fails, the button comes back and so do they.
     const showing = document.body.dataset.mode === 'camera'
-    const home = !showing && !button!.disabled
+    const asked = button!.disabled || button!.getAttribute('aria-busy') === 'true'
+    const home = !showing && !asked
     // Any still leaving when the picture shows go at once, as the rest of the
     // opening screen does: a blob is never drawn over the camera.
     if (showing) layer.hidden = true
@@ -184,7 +185,10 @@ export function setupHeroBlobs(): void {
     attributes: true,
     attributeFilter: ['data-mode'],
   })
-  new MutationObserver(sync).observe(button, { attributes: true, attributeFilter: ['disabled'] })
+  new MutationObserver(sync).observe(button, {
+    attributes: true,
+    attributeFilter: ['disabled', 'aria-busy'],
+  })
   reduceMotion.addEventListener('change', sync)
   finePointer.addEventListener('change', sync)
 }
