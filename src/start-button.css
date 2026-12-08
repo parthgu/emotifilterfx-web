@@ -1,0 +1,73 @@
+/* ---------- The Start camera button while the camera starts ---------- */
+
+/* The button is its own progress indicator: from the press until the picture
+   shows it reads "Starting camera" beside a spinner. The button itself, and
+   its colours, are in style.css.
+
+   It holds both labels. The one in use is laid out as usual and gives the
+   button its width. The other is lifted out of the layout and hidden, from
+   screen readers too, so the button's name is always the label on show. */
+.primary {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  /* While start-button.ts eases the width, a label can be wider than the button. */
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* The label arriving. It waits for the one leaving to fade, so the two are
+   never both readable. */
+.primary-label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  transition: opacity 240ms var(--ease) 110ms;
+}
+
+/* The label leaving, or not in use. */
+.primary[aria-busy='true'] .primary-label[data-when='idle'],
+.primary:not([aria-busy='true']) .primary-label[data-when='busy'] {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 130ms var(--ease), visibility 0s 130ms;
+}
+
+/* Pressing it again does nothing until the camera is on or has failed. */
+.primary[aria-busy='true'] {
+  cursor: default;
+}
+
+/* Apple's activity indicator: eight spokes that fade around the circle, turned
+   one spoke at a time. It takes the label's colour and is sized to its text. */
+.spinner {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.primary[aria-busy='true'] .spinner {
+  animation: spinner-turn 800ms steps(8) infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The labels swap at once, and start-button.ts does not ease the width. The
+   spinner keeps turning: it moves nothing across the page, and it is the only
+   sign that the wait is still going. */
+@media (prefers-reduced-motion: reduce) {
+  .primary-label,
+  .primary[aria-busy='true'] .primary-label[data-when='idle'],
+  .primary:not([aria-busy='true']) .primary-label[data-when='busy'] {
+    transition: none;
+  }
+}

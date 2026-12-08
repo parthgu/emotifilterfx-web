@@ -3,12 +3,14 @@
 /* Switched on with the Debug button in the navigation bar, or the D key.
    Colours come from style.css. */
 
-/* The button is a ghost button like its neighbours in the navigation bar,
-   and style.css lays the bar out. While the view is on it keeps the fill a
-   ghost button has when pressed, so the state shows without hovering. */
+/* The button is a quiet label like its neighbours in the navigation bar, and
+   style.css lays the bar out. While the view is on it turns yellow and keeps
+   the fill a button has when pressed, tinted yellow, so the state shows
+   without hovering. Only the colours change: the label does not move. */
 #debug[aria-pressed='true'] {
+  --wash: var(--debug-tint);
   background: var(--ghost-active);
-  color: var(--ghost-label);
+  color: var(--debug);
 }
 
 /* Pressing it to switch the view off lightens the fill, as an answer. */
@@ -313,23 +315,9 @@
   display: none;
 }
 
-/* On a phone the bar has no room for a third action beside the wordmark, so
-   "Turn off camera" reads "Turn off". The second word stays in the button's
-   accessible name. */
-@media (max-width: 440px) {
-  #stop .wide {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* The narrowest phones: with three actions the bar is still a few pixels
-   short, so while the picture is showing it gives up some side padding and
-   the buttons some of theirs. */
+/* Narrow phones: with three actions beside the wordmark the bar is a few
+   pixels short, so while the picture is showing it gives up some side padding
+   and the buttons some of theirs. */
 @media (max-width: 374px) {
   body[data-mode='camera'] .nav {
     padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
@@ -337,5 +325,23 @@
 
   body[data-mode='camera'] .nav .text-button {
     --pad-x: 6px;
+  }
+}
+
+/* The narrowest, down to 320px wide: the bar's type also drops a size, and
+   Stop gives up the room before it and a little inside it. */
+@media (max-width: 359px) {
+  .wordmark {
+    font-size: 17px;
+  }
+
+  body[data-mode='camera'] .nav .text-button {
+    --pad-x: 5px;
+    font-size: 14px;
+  }
+
+  body[data-mode='camera'] #stop {
+    margin-left: 0;
+    padding-inline: 8px;
   }
 }
