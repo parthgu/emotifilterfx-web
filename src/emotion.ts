@@ -1,12 +1,23 @@
 import type { Classifications, NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { mouthDroop } from './geometry.ts'
+import { lipFullness, mouthWidth } from './geometry.ts'
 
 /**
  * The expressions that have a filter, in priority order. When two qualify at
  * once the earlier one wins, and it can take over from a later one: a wink
  * usually comes with a smile, and a gasp often has a trace of one.
+ *
+ * A kiss comes after angry, since a scowl often comes with pursed lips, and
+ * before sad, since puckered lips turn the mouth corners down.
  */
-export const EXPRESSIONS = ['wink', 'surprised', 'angry', 'happy', 'sad'] as const
+export const EXPRESSIONS = [
+  'wink',
+  'surprised',
+  'angry',
+  'kiss',
+  'happy',
+  'sad',
+] as const
 export type Expression = (typeof EXPRESSIONS)[number]
 export type Emotion = Expression | 'neutral'
 
@@ -33,6 +44,13 @@ export interface ExpressionScores {
   mouthPress: number
   /** Mouth-corner droop; see `mouthDroop`. Roughly -0.1 (smile) to 0.08 (frown). */
   mouthDroop: number
+  mouthPucker: number
+  /** The lips pushed forward into a funnel. */
+  mouthFunnel: number
+  /** Mouth width; see `mouthWidth`. Roughly 0.35 (pucker) to 0.65 (broad smile). */
+  mouthWidth: number
+  /** Height of the lips against their width; see `lipFullness`. Roughly 0.3 at rest. */
+  lipFullness: number
   /**
    * Set when the values are changes from the person's own resting face rather
    * than raw measurements; see `fromRest` in calibration.ts.
@@ -69,6 +87,10 @@ export function readScores(
     lowerLipPush: get('mouthShrugLower'),
     mouthPress: both('mouthPress'),
     mouthDroop: mouthDroop(landmarks, width, height),
+    mouthPucker: get('mouthPucker'),
+    mouthFunnel: get('mouthFunnel'),
+    mouthWidth: mouthWidth(landmarks, width, height),
+    lipFullness: lipFullness(landmarks, width, height),
   }
 }
 
@@ -135,6 +157,76 @@ export function surprisedScore(s: ExpressionScores): number {
   return clamp01(Math.min(brows, jaw) * (1 + 0.5 * s.eyeWide) * (1 - 0.4 * s.smile))
 }
 
+// A kiss is read two ways, because lips push out for one in two shapes.
+//
+// A rounded pucker draws the mouth in. These are the mouth widths between
+// which a mouth goes from not puckered to puckered, and the tracker's pucker
+// scores between which it does. The pucker score runs high on plenty of
+// relaxed faces (0.5 to 0.7 on test photos of adults at rest, 0.9 on small
+// children), so it only counts near the top of its range and never alone.
+const KISS_WIDTH_START = 0.48
+const KISS_WIDTH_FULL = 0.42
+const KISS_PUCKER_START = 0.7
+const KISS_PUCKER_FULL = 0.9
+
+// A duck face pushes the lips out without drawing the mouth in: on test
+// photos it stayed 0.48 to 0.54 wide, as wide as a mouth at rest. What
+// changes is how tall the lips stand against that width, 0.56 to 0.92 where
+// a resting mouth is 0.24 to 0.47. Some mouths are that full at rest, so
+// fullness counts only with a high pucker score or, where the lips part,
+// the funnel score, which runs lower and is scaled up to match.
+const KISS_FULLNESS_START = 0.5
+const KISS_FULLNESS_FULL = 0.62
+const KISS_PUSH_START = 0.6
+const KISS_PUSH_FULL = 0.85
+const FUNNEL_TO_PUCKER = 2.5
+
+// The same for changes from a person's own resting face, where how far the
+// mouth has moved can be read without knowing how wide or full it is to
+// begin with. A mouth 0.12 of the eye distance narrower than at rest is
+// fully puckered; lips pursed in annoyance came to 0.07 in a test clip and
+// should not count. For a duck face it is the lips standing 0.25 taller
+// against their width than at rest. Someone whose pucker score already rests
+// near the top has no room left to raise it, so here the shape leads and the
+// scores only add to it.
+const KISS_NARROWING_START = 0.06
+const KISS_NARROWING_FULL = 0.12
+const KISS_FULLER_START = 0.12
+const KISS_FULLER_FULL = 0.25
+
+/**
+ * How much the face is puckered up for a kiss, 0 to 1: either a narrow mouth
+ * with a high pucker score, or full, pushed-out lips on a mouth that stays
+ * wide, which is a duck face.
+ *
+ * A dropped jaw narrows the mouth and makes the lips stand taller, and a
+ * sulk pushes the lower lip up under pursed lips, so an open jaw and a
+ * pushed-up lower lip count against it, and so does a smile.
+ */
+export function kissScore(s: ExpressionScores): number {
+  const push = Math.max(s.mouthPucker, FUNNEL_TO_PUCKER * s.mouthFunnel)
+  let pucker: number
+  if (s.fromRest) {
+    const shape = Math.max(
+      ramp(-s.mouthWidth, KISS_NARROWING_START, KISS_NARROWING_FULL),
+      ramp(s.lipFullness, KISS_FULLER_START, KISS_FULLER_FULL),
+    )
+    pucker = shape * (0.5 + 0.5 * ramp(push, 0.2, 0.6))
+  } else {
+    const rounded = Math.min(
+      ramp(s.mouthWidth, KISS_WIDTH_START, KISS_WIDTH_FULL),
+      ramp(s.mouthPucker, KISS_PUCKER_START, KISS_PUCKER_FULL),
+    )
+    const duck = Math.min(
+      ramp(s.lipFullness, KISS_FULLNESS_START, KISS_FULLNESS_FULL),
+      ramp(push, KISS_PUSH_START, KISS_PUSH_FULL),
+    )
+    pucker = Math.max(rounded, duck)
+  }
+  const against = ramp(s.jawOpen, 0.1, 0.3) + ramp(s.lowerLipPush, 0.15, 0.45) + 1.5 * s.smile
+  return clamp01(pucker - against)
+}
+
 /**
  * How much the face is winking, 0 to 1: one eyelid well down and clearly
  * further down than the other. A blink, a squint or the narrowed eyes of a
@@ -194,6 +286,11 @@ export const RULES: Readonly<Record<Expression, Rule>> = {
   // With the smoothing below, the hold means an eye has to stay shut for
   // about a quarter of a second, longer than an uneven blink lasts.
   wink: { score: winkScore, on: 0.5, off: 0.3, hold: 0.12, minSeconds: 0.9 },
+  // Thresholds were set from test photos and clips and have not been tuned on
+  // live faces. Speech rounds the lips for a quarter of a second at a time
+  // ("door", "you"), which is as narrow as a pucker while it lasts. The hold
+  // is longer than that.
+  kiss: { score: kissScore, on: 0.5, off: 0.3, hold: 0.35, minSeconds: 0.9 },
 }
 
 const SMOOTHING_SECONDS = 0.15
@@ -205,6 +302,7 @@ const perExpression = (value: number): Record<Expression, number> => ({
   angry: value,
   happy: value,
   sad: value,
+  kiss: value,
 })
 
 /** Tracks one face's emotion over time, with smoothing and fade levels. */

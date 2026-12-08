@@ -12,6 +12,7 @@ const FILTERS: Record<Expression, string> = {
   surprised: 'Surprise lines',
   angry: 'Steam',
   wink: 'Sparkles',
+  kiss: 'Hearts',
 }
 const LISTED = Object.keys(FILTERS) as Expression[]
 
@@ -136,7 +137,7 @@ export function setupPicker(canvas: HTMLCanvasElement, initial: string | null): 
     markEnds()
   }).observe(strip)
 
-  const shown: Record<Expression, number> = { happy: 0, sad: 0, surprised: 0, angry: 0, wink: 0 }
+  const shown = Object.fromEntries(LISTED.map((e) => [e, 0])) as Record<Expression, number>
   let lastMeterTime = -Infinity
   let lit: Expression | null = null
 

@@ -1,5 +1,11 @@
 import './calibration.css'
-import { BaselineSampler, fromRest, loadBaseline, saveBaseline } from './calibration.ts'
+import {
+  BaselineSampler,
+  baselineOutdated,
+  fromRest,
+  loadBaseline,
+  saveBaseline,
+} from './calibration.ts'
 import type { Baseline } from './calibration.ts'
 import type { ExpressionScores } from './emotion.ts'
 
@@ -151,12 +157,22 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
   panel.setAttribute('aria-describedby', 'calibration-intro-body')
   const introTitle = html('h2', 'calibration-intro-title')
   introTitle.id = 'calibration-intro-title'
-  introTitle.textContent = 'First, a quick calibration'
   const introBody = html('p', 'calibration-intro-body')
   introBody.id = 'calibration-intro-body'
-  introBody.textContent =
-    'Resting faces differ, and a relaxed one can be mistaken for a sad one. ' +
-    'Hold a neutral face for two seconds and your expressions are judged against it.'
+  // A resting face measured before the app read as many expressions as it
+  // does now cannot be used. Whoever calibrated then is asked once more, and
+  // told why, instead of being walked through it as if for the first time.
+  if (baselineOutdated()) {
+    introTitle.textContent = 'Time to calibrate again'
+    introBody.textContent =
+      'The app reads a kiss now, and that takes a few more measurements of your ' +
+      'resting face. Hold a neutral face for two seconds, as before.'
+  } else {
+    introTitle.textContent = 'First, a quick calibration'
+    introBody.textContent =
+      'Resting faces differ, and a relaxed one can be mistaken for a sad one. ' +
+      'Hold a neutral face for two seconds and your expressions are judged against it.'
+  }
   const begin = html('button', 'calibration-begin')
   begin.type = 'button'
   begin.textContent = 'Start calibration'

@@ -151,6 +151,10 @@
   --tone: var(--wink);
 }
 
+.debug-row[data-expression='kiss'] {
+  --tone: var(--kiss);
+}
+
 /* The mark before each name: filled in the expression's colour while its
    filter is on, a ring while its score is past the threshold but waiting. */
 .debug-expressions .debug-name::before {
