@@ -54,13 +54,13 @@ function pickVideoType(canvas: HTMLCanvasElement): string | null {
   return VIDEO_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) ?? null
 }
 
-/** For example `emotifilterfx-2026-12-07-153012.png`, in local time. */
+/** For example `facey-2026-12-07-153012.png`, in local time. */
 function fileName(extension: string): string {
   const now = new Date()
   const two = (value: number) => String(value).padStart(2, '0')
   const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
   const time = `${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
-  return `emotifilterfx-${day}-${time}.${extension}`
+  return `facey-${day}-${time}.${extension}`
 }
 
 /**

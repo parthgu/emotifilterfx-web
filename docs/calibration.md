@@ -71,7 +71,7 @@ opens.
 ## Where it is kept
 
 The resting face is kept in this browser, in `localStorage` under the key
-`emotifilterfx.baseline`. On later visits the camera opens straight to the filters. It
+`facey.baseline`. On later visits the camera opens straight to the filters. It
 is not sent anywhere.
 
 Where the browser blocks storage it lasts until the page is closed, and the step comes

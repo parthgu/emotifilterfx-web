@@ -58,7 +58,7 @@ A photo is tracked for its first few frames and then reads `tracking idle`.
   wide as it. On its side, it has the top left corner of the picture. The hint gives up
   its place while the view is on.
 - The choice is kept in this browser, in `localStorage` under the key
-  `emotifilterfx.debug`, so the view is still on at the next visit.
+  `facey.debug`, so the view is still on at the next visit.
 - Nothing is built or drawn until the view is first switched on.
 - `?debug=1` and `?debug=0` in the address override the remembered choice for one visit.
   See [Development](development.md#url-options).

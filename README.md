@@ -1,10 +1,10 @@
-# EmotifilterFX (web)
+# Facey
 
-EmotifilterFX looks at your face, works out which emotion it is showing, and draws a
+Facey looks at your face, works out which emotion it is showing, and draws a
 filter for that emotion over the picture. It works live on your camera, or on a photo or
 video file.
 
-**[Try it in your browser](https://parthgu.github.io/emotifilterfx-web/)**
+**[Try it in your browser](https://parthgu.github.io/facey/)**
 
 ![Three portraits open in the app. A label on each names the emotion read from the face (Happy, Surprised, Sad), and each has a different filter drawn on it.](docs/images/faces.webp)
 
@@ -14,7 +14,7 @@ app read from the face, and the drawing is the filter for it.*
 Everything runs in the browser tab. Your camera picture, photos and videos are never
 uploaded.
 
-This is a browser rebuild of [EmotifilterFX](https://github.com/parthgu/EmotifilterFX), a
+Facey is a browser rebuild of [EmotifilterFX](https://github.com/parthgu/EmotifilterFX), a
 2023 computer vision class project written in C++ with OpenCV.
 
 ## What you can do
