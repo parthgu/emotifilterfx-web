@@ -262,9 +262,9 @@
   color: var(--danger);
 }
 
-/* Closes the gallery: an x that is a ghost button like the text buttons, in
-   their colours, with a round fill behind it when hovered or pressed. The
-   margins put the x where a label would be: it ends at the margin, as a label
+/* Closes the gallery: an x that is a ghost button like the text buttons,
+   with a round fill behind it when hovered or pressed, but in grey, not in
+   their blue. The margins put the x where a label would be: it ends at the margin, as a label
    at the end of the row does, with the fill reaching past it, and it sits as
    far from the label before it as the labels are from each other. */
 .gallery-close {
@@ -279,7 +279,7 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--accent);
+  color: var(--text-secondary);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 200ms var(--ease), color 200ms var(--ease);
@@ -304,15 +304,15 @@
 
 @media (hover: hover) {
   .gallery-close:hover {
-    background: var(--ghost-hover);
-    color: var(--ghost-label);
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+    color: var(--text);
   }
 }
 
 /* A press answers at once; the fill eases back out on release. */
 .gallery-close:active {
-  background: var(--ghost-active);
-  color: var(--ghost-label);
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  color: var(--text);
   transition-duration: 0ms;
 }
 
