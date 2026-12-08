@@ -2,7 +2,6 @@ import './style.css'
 import { setupCalibration } from './calibration-ui.ts'
 import { setupCapture } from './capture.ts'
 import { setupDebug } from './debug.ts'
-import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision'
 import { EmotionTracker, readScores } from './emotion.ts'
 import type { Emotion, ExpressionScores } from './emotion.ts'
 import { drawFilters } from './filters/index.ts'
@@ -16,10 +15,13 @@ import { cameraLayout, cameraRatio, facesInView, shapeCamera, viewOf } from './p
 import type { CameraShape } from './portrait.ts'
 import { setupStartButton } from './start-button.ts'
 import { createTracker, MAX_FACES } from './tracker.ts'
+import type { Tracker } from './tracker.ts'
 
 const video = document.querySelector<HTMLVideoElement>('#camera')!
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!
-const ctx = canvas.getContext('2d')!
+// Every pixel is covered by the picture, so the canvas needs no see-through
+// layer, which saves the browser some work putting it on the page.
+const ctx = canvas.getContext('2d', { alpha: false })!
 const hero = document.querySelector<HTMLElement>('#hero')!
 const stage = document.querySelector<HTMLElement>('#stage')!
 const startButton = document.querySelector<HTMLButtonElement>('#start')!
@@ -180,7 +182,7 @@ async function startFile(file: File): Promise<void> {
 async function show(next: FrameSource): Promise<void> {
   // The camera's wait is shown in the Start camera button, tracker included.
   if (next.kind !== 'camera') status.textContent = 'Loading face tracking…'
-  let tracker: FaceLandmarker
+  let tracker: Tracker
   try {
     tracker = await trackerReady
   } catch (error) {
@@ -238,9 +240,10 @@ function stop(): void {
   delete document.body.dataset.emotion
 }
 
-function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
-  let result: FaceLandmarkerResult | null = null
+function runLoop(tracker: Tracker, from: FrameSource): void {
+  tracker.reset()
   let lastKey = -1
+  let answers = tracker.answers
   let lastFrame = performance.now()
 
   const frame = (now: number) => {
@@ -274,13 +277,21 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
       else delete document.body.dataset.picture
     }
 
-    const key = from.frameKey()
-    if (key !== lastKey) {
-      lastKey = key
-      const before = debug.on ? performance.now() : 0
-      result = tracker.detectForVideo(from.image, now)
-      if (debug.on) debug.tracked(performance.now() - before)
+    // The tracker is given a new picture whenever it is free. On its worker
+    // thread it answers later, so the faces below are usually from a frame
+    // or so ago. The key is only read then, as a photo counts its passes by it.
+    if (!tracker.busy) {
+      const key = from.frameKey()
+      if (key !== lastKey) {
+        lastKey = key
+        tracker.track(from.image, now)
+      }
     }
+    if (tracker.answers !== answers) {
+      answers = tracker.answers
+      if (debug.on) debug.tracked(tracker.milliseconds)
+    }
+    const result = tracker.result
 
     const dt = Math.min(0.1, (now - lastFrame) / 1000)
     lastFrame = now
@@ -305,7 +316,9 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
       const landmarks = faces[i]
       const blendshapes = result?.faceBlendshapes?.[inView ? inView.from[i] : i]
       if (!landmarks || !blendshapes) {
-        emotions[i] = new EmotionTracker()
+        // Starts afresh when the face comes back. Only replaced once, rather
+        // than on every frame the face is away.
+        if (emotions[i].used) emotions[i] = new EmotionTracker()
         continue
       }
       const scores = readScores(blendshapes, landmarks, width, height)

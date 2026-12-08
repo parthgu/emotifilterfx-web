@@ -63,29 +63,38 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 /** 0 at or below `from`, 1 at or above `to`, and a straight line in between. */
 const ramp = (value: number, from: number, to: number) => clamp01((value - from) / (to - from))
 
+/** Where each blendshape sits in the tracker's list; see `readScores`. */
+const blendshapeIndex = new Map<string, number>()
+
 export function readScores(
   blendshapes: Classifications,
   landmarks: NormalizedLandmark[],
   width: number,
   height: number,
 ): ExpressionScores {
-  const byName = new Map<string, number>()
-  for (const category of blendshapes.categories) {
-    byName.set(category.categoryName, category.score)
+  const categories = blendshapes.categories
+  const get = (name: string) => {
+    // The tracker lists its scores in the same order every time, so where
+    // each name sits is remembered rather than searched for on every frame.
+    const at = blendshapeIndex.get(name)
+    if (at !== undefined && categories[at]?.categoryName === name) return categories[at].score
+    const found = categories.findIndex((category) => category.categoryName === name)
+    if (found < 0) return 0
+    blendshapeIndex.set(name, found)
+    return categories[found].score
   }
-  const get = (name: string) => byName.get(name) ?? 0
-  const both = (name: string) => (get(`${name}Left`) + get(`${name}Right`)) / 2
+  const both = (left: string, right: string) => (get(left) + get(right)) / 2
   return {
-    smile: both('mouthSmile'),
+    smile: both('mouthSmileLeft', 'mouthSmileRight'),
     browInnerUp: get('browInnerUp'),
-    browOuterUp: both('browOuterUp'),
-    browDown: both('browDown'),
-    eyeWide: both('eyeWide'),
+    browOuterUp: both('browOuterUpLeft', 'browOuterUpRight'),
+    browDown: both('browDownLeft', 'browDownRight'),
+    eyeWide: both('eyeWideLeft', 'eyeWideRight'),
     eyeBlinkLeft: get('eyeBlinkLeft'),
     eyeBlinkRight: get('eyeBlinkRight'),
     jawOpen: get('jawOpen'),
     lowerLipPush: get('mouthShrugLower'),
-    mouthPress: both('mouthPress'),
+    mouthPress: both('mouthPressLeft', 'mouthPressRight'),
     mouthDroop: mouthDroop(landmarks, width, height),
     mouthPucker: get('mouthPucker'),
     mouthFunnel: get('mouthFunnel'),
@@ -317,10 +326,14 @@ export class EmotionTracker {
   /** The eye the latest wink closed, as an index into `FaceGeometry.eyeCorners`. */
   winkEye: 0 | 1 = 1
 
+  /** False until the first update, so an unused tracker is known to be fresh. */
+  used = false
+
   /** Seconds each smoothed score has spent above its `on` threshold. */
   private readonly held = perExpression(0)
 
   update(scores: ExpressionScores, dtSeconds: number, forced: Emotion | null): void {
+    this.used = true
     const blend = 1 - Math.exp(-dtSeconds / SMOOTHING_SECONDS)
     for (const expression of EXPRESSIONS) {
       const rule = RULES[expression]

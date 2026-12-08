@@ -56,37 +56,46 @@ export function mouthDroop(
   width: number,
   height: number,
 ): number {
-  type Vec = [number, number, number]
-  // Depth (z) is on the same scale as x, so both are scaled by the frame width.
-  const at = (i: number): Vec => [
-    landmarks[i].x * width,
-    landmarks[i].y * height,
-    landmarks[i].z * width,
-  ]
-  const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-  const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-  const mid = (a: Vec, b: Vec): Vec => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]
-  const length = (a: Vec) => Math.hypot(a[0], a[1], a[2]) || 1
-  const unit = (a: Vec): Vec => {
-    const l = length(a)
-    return [a[0] / l, a[1] / l, a[2] / l]
-  }
+  // Written out with plain numbers rather than small arrays, as it runs for
+  // every face on every frame. Depth (z) is on the same scale as x, so both
+  // are scaled by the frame width.
+  const x = (i: number) => landmarks[i].x * width
+  const y = (i: number) => landmarks[i].y * height
+  const z = (i: number) => landmarks[i].z * width
 
   // Face axes: "right" along the eye line, "down" from forehead to chin with
   // any sideways component removed.
-  const right = unit(sub(at(EYE_OUTER_B), at(EYE_OUTER_A)))
-  const chinward = sub(at(CHIN), at(FOREHEAD))
-  const sideways = dot(chinward, right)
-  const down = unit([
-    chinward[0] - sideways * right[0],
-    chinward[1] - sideways * right[1],
-    chinward[2] - sideways * right[2],
-  ])
+  let rx = x(EYE_OUTER_B) - x(EYE_OUTER_A)
+  let ry = y(EYE_OUTER_B) - y(EYE_OUTER_A)
+  let rz = z(EYE_OUTER_B) - z(EYE_OUTER_A)
+  const rightLength = Math.hypot(rx, ry, rz) || 1
+  rx /= rightLength
+  ry /= rightLength
+  rz /= rightLength
 
-  const cornerA = at(MOUTH_CORNER_A)
-  const cornerB = at(MOUTH_CORNER_B)
-  const lipCentre = mid(at(LIP_CENTRE_UPPER), at(LIP_CENTRE_LOWER))
-  return dot(sub(mid(cornerA, cornerB), lipCentre), down) / length(sub(cornerB, cornerA))
+  const cx = x(CHIN) - x(FOREHEAD)
+  const cy = y(CHIN) - y(FOREHEAD)
+  const cz = z(CHIN) - z(FOREHEAD)
+  const sideways = cx * rx + cy * ry + cz * rz
+  let dx = cx - sideways * rx
+  let dy = cy - sideways * ry
+  let dz = cz - sideways * rz
+  const downLength = Math.hypot(dx, dy, dz) || 1
+  dx /= downLength
+  dy /= downLength
+  dz /= downLength
+
+  // From the centre of the lips to the midpoint of the mouth corners.
+  const ox = (x(MOUTH_CORNER_A) + x(MOUTH_CORNER_B)) / 2 - (x(LIP_CENTRE_UPPER) + x(LIP_CENTRE_LOWER)) / 2
+  const oy = (y(MOUTH_CORNER_A) + y(MOUTH_CORNER_B)) / 2 - (y(LIP_CENTRE_UPPER) + y(LIP_CENTRE_LOWER)) / 2
+  const oz = (z(MOUTH_CORNER_A) + z(MOUTH_CORNER_B)) / 2 - (z(LIP_CENTRE_UPPER) + z(LIP_CENTRE_LOWER)) / 2
+  const mouthLength =
+    Math.hypot(
+      x(MOUTH_CORNER_B) - x(MOUTH_CORNER_A),
+      y(MOUTH_CORNER_B) - y(MOUTH_CORNER_A),
+      z(MOUTH_CORNER_B) - z(MOUTH_CORNER_A),
+    ) || 1
+  return (ox * dx + oy * dy + oz * dz) / mouthLength
 }
 
 /** Distance between two landmarks in 3D, in pixels. Depth is on the same scale as x. */

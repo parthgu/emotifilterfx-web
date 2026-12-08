@@ -1,5 +1,4 @@
 import './debug.css'
-import { FaceLandmarker } from '@mediapipe/tasks-vision'
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { fromRest } from './calibration.ts'
 import type { Baseline } from './calibration.ts'
@@ -70,6 +69,9 @@ const IRISES = [
   [468, 469, 470, 471, 472],
   [473, 474, 475, 476, 477],
 ]
+// The lines of the face mesh's outlines; see `build`.
+let contours: readonly { start: number; end: number }[] = []
+
 const SIDE_A = 234
 const SIDE_B = 454
 const FOREHEAD = 10
@@ -229,6 +231,13 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
   let built: ReturnType<typeof build> | null = null
 
   function build() {
+    // The outlines come from MediaPipe, which is only loaded the first time
+    // the view is built, so the page's own bundle does not carry it. Until
+    // then the points are drawn without them.
+    void import('@mediapipe/tasks-vision').then((vision) => {
+      contours = vision.FaceLandmarker.FACE_LANDMARKS_CONTOURS
+    })
+
     const overlay = el('canvas', 'debug-overlay')
     overlay.setAttribute('aria-hidden', 'true')
     overlay.hidden = true
@@ -572,7 +581,7 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
     ctx.fill()
 
     ctx.beginPath()
-    for (const { start, end } of FaceLandmarker.FACE_LANDMARKS_CONTOURS) {
+    for (const { start, end } of contours) {
       if (start >= count || end >= count) continue
       ctx.moveTo(xs[start], ys[start])
       ctx.lineTo(xs[end], ys[end])
