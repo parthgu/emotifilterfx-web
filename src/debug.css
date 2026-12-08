@@ -3,37 +3,17 @@
 /* Switched on with the Debug button in the navigation bar, or the D key.
    Colours come from style.css. */
 
-/* The button sits with Calibrate and "Turn off camera" on the right. Its auto
-   margin takes up the free space; Calibrate, which follows it, gives up its
-   own so the three stay together. */
-#debug {
-  margin-left: auto;
-  margin-right: 22px;
-  white-space: nowrap;
+/* The button is a ghost button like its neighbours in the navigation bar,
+   and style.css lays the bar out. While the view is on it keeps the fill a
+   ghost button has when pressed, so the state shows without hovering. */
+#debug[aria-pressed='true'] {
+  background: var(--ghost-active);
+  color: var(--ghost-label);
 }
 
-#debug + #calibrate {
-  margin-left: 0;
-}
-
-/* A dot before the label says whether the view is on: a ring when it is off,
-   filled when it is on. */
-#debug::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 6px;
-  border-radius: 50%;
-  vertical-align: 1px;
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  opacity: 0.55;
-  transition: background-color 200ms var(--ease), opacity 200ms var(--ease);
-}
-
-#debug[aria-pressed='true']::before {
-  background: currentColor;
-  opacity: 1;
+/* Pressing it to switch the view off lightens the fill, as an answer. */
+#debug[aria-pressed='true']:active {
+  background: var(--ghost-hover);
 }
 
 /* The marks on the face. A canvas of its own over the picture, so the marks
@@ -334,14 +314,9 @@
 }
 
 /* On a phone the bar has no room for a third action beside the wordmark, so
-   the gaps close up and "Turn off camera" reads "Turn off". The second word
-   stays in the button's accessible name, as with "Reset calibration". */
+   "Turn off camera" reads "Turn off". The second word stays in the button's
+   accessible name. */
 @media (max-width: 440px) {
-  #debug,
-  #debug + #calibrate {
-    margin-right: 12px;
-  }
-
   #stop .wide {
     position: absolute;
     width: 1px;
@@ -352,21 +327,15 @@
   }
 }
 
-/* The narrowest phones: the bar also gives up some of its side padding while
-   the picture is showing, or Debug would touch the wordmark. */
+/* The narrowest phones: with three actions the bar is still a few pixels
+   short, so while the picture is showing it gives up some side padding and
+   the buttons some of theirs. */
 @media (max-width: 374px) {
   body[data-mode='camera'] .nav {
     padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   }
 
-  #debug,
-  #debug + #calibrate {
-    margin-right: 8px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #debug::before {
-    transition: none;
+  body[data-mode='camera'] .nav .text-button {
+    --pad-x: 6px;
   }
 }
