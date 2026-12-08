@@ -7,11 +7,14 @@
   --hairline: rgba(0, 0, 0, 0.1);
   --accent: #0071e3;
   --accent-hover: #0077ed;
-  /* A ghost button (.text-button): the fill behind it when hovered and when
-     pressed, and its label over that fill, deepened to stay easy to read. */
-  --ghost-hover: color-mix(in srgb, var(--accent) 10%, transparent);
-  --ghost-active: color-mix(in srgb, var(--accent) 18%, transparent);
-  --ghost-label: color-mix(in srgb, var(--accent) 80%, #000000);
+  /* The Stop button in the navigation bar: Apple's system red. */
+  --stop: #ff3b30;
+  /* The Debug button while the view is on: Apple's system yellow, as a tint
+     behind the label and as the label. On a light page that yellow cannot be
+     read as text, so there the label is the same yellow darkened until it
+     can be (5.4 to 1 over the tint). */
+  --debug-tint: #ffcc00;
+  --debug: #735c00;
   --frame-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);
 
   /* Status colours, tuned to read on the dark capsule over video. */
@@ -40,9 +43,9 @@
     --hairline: rgba(255, 255, 255, 0.14);
     --accent: #0a84ff;
     --accent-hover: #2b95ff;
-    --ghost-hover: color-mix(in srgb, var(--accent) 20%, transparent);
-    --ghost-active: color-mix(in srgb, var(--accent) 32%, transparent);
-    --ghost-label: var(--accent-hover);
+    --stop: #ff453a;
+    --debug-tint: #ffd60a;
+    --debug: #ffd60a;
     --frame-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
   }
 }
@@ -97,17 +100,31 @@ body[data-mode='camera'] .nav {
   letter-spacing: -0.015em;
   /* Everything after the wordmark sits together on the right. */
   margin-right: auto;
+  /* If a screen is ever too narrow for the bar, the wordmark gives way and
+     the page does not scroll sideways. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A ghost button: only a label at rest, with a soft fill behind it when
-   hovered or pressed. */
+   hovered or pressed. --tone is the colour of its label and --wash the colour
+   its fills are mixed from, the same unless a button says otherwise. The
+   label over a fill is deepened on a light page and lightened on a dark one
+   to stay easy to read. */
 .text-button {
+  --tone: var(--accent);
+  --wash: var(--tone);
+  --ghost-hover: color-mix(in srgb, var(--wash) 10%, transparent);
+  --ghost-active: color-mix(in srgb, var(--wash) 18%, transparent);
+  --ghost-label: color-mix(in srgb, var(--tone) 80%, #000000);
   --pad-x: 12px;
   padding: 7px var(--pad-x);
   border: 0;
   border-radius: 980px;
   background: none;
-  color: var(--accent);
+  color: var(--tone);
   font: inherit;
   font-size: 15px;
   line-height: 1.2;
@@ -115,6 +132,14 @@ body[data-mode='camera'] .nav {
   -webkit-tap-highlight-color: transparent;
   transition: background-color 200ms var(--ease), color 200ms var(--ease),
     opacity 200ms var(--ease);
+}
+
+@media (prefers-color-scheme: dark) {
+  .text-button {
+    --ghost-hover: color-mix(in srgb, var(--wash) 20%, transparent);
+    --ghost-active: color-mix(in srgb, var(--wash) 32%, transparent);
+    --ghost-label: color-mix(in srgb, var(--tone) 86%, #ffffff);
+  }
 }
 
 /* Only where the pointer can hover: on a touch screen the hover state stays
@@ -138,7 +163,14 @@ body[data-mode='camera'] .nav {
   cursor: default;
 }
 
+/* The bar follows the navigation bar under the menu on Apple's product pages:
+   quiet labels in the text colour at four fifths strength, and one filled
+   pill for the action that matters. Every button in it is the same size,
+   filled or not. */
 .nav .text-button {
+  --tone: color-mix(in srgb, var(--text) 80%, transparent);
+  --wash: color-mix(in srgb, var(--text) 80%, transparent);
+  --ghost-label: var(--text);
   white-space: nowrap;
 }
 
@@ -146,6 +178,32 @@ body[data-mode='camera'] .nav {
    that much, so its label still ends at the page margin. */
 .nav .text-button:nth-last-child(1 of .text-button:not([hidden])) {
   margin-right: calc(-1 * var(--pad-x));
+}
+
+/* Stop is the filled one: a pill in Apple's system red with a white label,
+   the size its neighbours are when they have a fill. It reads "Stop" for the
+   camera and "Close" for a file. */
+#stop {
+  /* A filled pill ends at the page margin itself, and stands a little clear
+     of the label before it. */
+  margin: 0 0 0 4px;
+  /* Never less room inside it than a filled pill needs, however tight the bar. */
+  padding-inline: max(var(--pad-x), 10px);
+  background: var(--stop);
+  color: #ffffff;
+}
+
+/* Lighter under the pointer and darker when pressed, as Apple's pill is. */
+@media (hover: hover) {
+  #stop:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--stop) 91%, #ffffff);
+    color: #ffffff;
+  }
+}
+
+#stop:active:not(:disabled) {
+  background: color-mix(in srgb, var(--stop) 89%, #000000);
+  color: #ffffff;
 }
 
 main {
@@ -224,8 +282,15 @@ main {
   transition: background-color 200ms var(--ease), opacity 200ms var(--ease);
 }
 
-.primary:hover:not(:disabled) {
+/* Hover lightens it and a press darkens it. Neither applies while it shows
+   the wait for the camera; see start-button.css. */
+.primary:hover:not(:disabled, [aria-busy='true']) {
   background: var(--accent-hover);
+}
+
+.primary:active:not(:disabled, [aria-busy='true']) {
+  background: color-mix(in srgb, var(--accent) 86%, #000000);
+  transition-duration: 0ms;
 }
 
 .primary:disabled {
@@ -240,6 +305,16 @@ main {
   font-size: 15px;
   line-height: 1.4;
   color: var(--text);
+}
+
+/* A message longer than one line, such as a camera error, runs on below
+   without moving the headline and buttons above it: the line keeps its height
+   and the rest spills into the room under it. A short window has no room
+   there, so in one the line grows instead. */
+@media (min-height: 600px) {
+  .status {
+    height: 1.4em;
+  }
 }
 
 .footnote {

@@ -7,12 +7,14 @@ import { EmotionTracker, readScores } from './emotion.ts'
 import type { Emotion, ExpressionScores } from './emotion.ts'
 import { drawFilters } from './filters/index.ts'
 import { faceGeometry } from './geometry.ts'
+import { setupHeroBlobs } from './hero-blobs.ts'
 import { MediaFileError, onFileChosen, openMedia } from './media.ts'
 import type { FrameSource } from './media.ts'
 import { setupPicker } from './picker.ts'
 import type { Choice } from './picker.ts'
 import { cameraLayout, cameraRatio, facesInView, shapeCamera, viewOf } from './portrait.ts'
 import type { CameraShape } from './portrait.ts'
+import { setupStartButton } from './start-button.ts'
 import { createTracker, MAX_FACES } from './tracker.ts'
 
 const video = document.querySelector<HTMLVideoElement>('#camera')!
@@ -21,6 +23,7 @@ const ctx = canvas.getContext('2d')!
 const hero = document.querySelector<HTMLElement>('#hero')!
 const stage = document.querySelector<HTMLElement>('#stage')!
 const startButton = document.querySelector<HTMLButtonElement>('#start')!
+const startCamera = setupStartButton(startButton)
 const fileButton = document.querySelector<HTMLButtonElement>('#choose-file')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
 const status = document.querySelector<HTMLElement>('#status')!
@@ -44,6 +47,7 @@ const calibration = setupCalibration((active) => {
 const params = new URLSearchParams(location.search)
 const picker = setupPicker(canvas, params.get('force'))
 const debug = setupDebug(canvas, params.get('debug'))
+setupHeroBlobs()
 
 // Start downloading the tracker straight away so it is usually ready by the
 // time the visitor has pressed Start and allowed the camera.
@@ -61,10 +65,23 @@ let running = false
 // True from pressing Start or choosing a file until the picture is showing.
 let starting = false
 
-function setStarting(value: boolean): void {
-  starting = value
-  startButton.disabled = value
-  fileButton.disabled = value
+/**
+ * Says what is starting, or null for nothing. The Start camera button shows
+ * the wait for the camera in itself; while a file opens it is only out of use.
+ */
+function setStarting(what: 'camera' | 'file' | null): void {
+  starting = what !== null
+  startCamera.setBusy(what === 'camera')
+  startButton.disabled = what === 'file'
+  fileButton.disabled = starting
+}
+
+/** Says `message` to a screen reader through the status line, without showing it. */
+function announce(message: string): void {
+  const spoken = document.createElement('span')
+  spoken.className = 'visually-hidden'
+  spoken.textContent = message
+  status.replaceChildren(spoken)
 }
 
 let emotions = Array.from({ length: MAX_FACES }, () => new EmotionTracker())
@@ -104,17 +121,20 @@ function cameraSource(stream: MediaStream): FrameSource {
 }
 
 async function start(): Promise<void> {
-  setStarting(true)
+  // The button can still be pressed while it shows the wait.
+  if (starting) return
 
   if (!navigator.mediaDevices?.getUserMedia) {
     status.textContent =
       'This browser cannot use the camera here. Open the page over https or on localhost. ' +
       FILE_OFFER
-    setStarting(false)
     return
   }
 
-  status.textContent = 'Starting camera…'
+  // The button says the camera is starting, so the status line under it only
+  // says so to a screen reader. It stays free for an error.
+  setStarting('camera')
+  announce('Starting camera…')
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -123,7 +143,7 @@ async function start(): Promise<void> {
     })
   } catch (error) {
     status.textContent = `${cameraErrorMessage(error)} ${FILE_OFFER}`
-    setStarting(false)
+    setStarting(null)
     return
   }
 
@@ -136,7 +156,7 @@ async function start(): Promise<void> {
 /** Opens a photo or video file in place of the camera. */
 async function startFile(file: File): Promise<void> {
   if (starting) return
-  setStarting(true)
+  setStarting('file')
   if (!running) status.textContent = 'Opening…'
 
   let next: FrameSource
@@ -157,7 +177,8 @@ async function startFile(file: File): Promise<void> {
 
 /** Waits for the face tracker, then shows the picture from `next` with filters. */
 async function show(next: FrameSource): Promise<void> {
-  status.textContent = 'Loading face tracking…'
+  // The camera's wait is shown in the Start camera button, tracker included.
+  if (next.kind !== 'camera') status.textContent = 'Loading face tracking…'
   let tracker: FaceLandmarker
   try {
     tracker = await trackerReady
@@ -170,18 +191,20 @@ async function show(next: FrameSource): Promise<void> {
   }
 
   source = next
-  starting = false
   status.textContent = ''
   hero.hidden = true
+  // After the opening screen is hidden, so the Start camera button goes back
+  // to its resting label unseen.
+  setStarting(null)
   stage.hidden = false
+  // "Stop" for the camera, with a fuller name for a screen reader. A file is
+  // not running, so it is closed.
   if (next.kind === 'camera') {
-    // The second word is hidden from view on a narrow screen; see debug.css.
-    const rest = document.createElement('span')
-    rest.className = 'wide'
-    rest.textContent = ' camera'
-    stopButton.replaceChildren('Turn off', rest)
+    stopButton.textContent = 'Stop'
+    stopButton.setAttribute('aria-label', 'Stop camera')
   } else {
     stopButton.textContent = 'Close'
+    stopButton.removeAttribute('aria-label')
   }
   stopButton.hidden = false
   calibration.setLive(next.kind === 'camera')
@@ -207,7 +230,7 @@ function stop(): void {
   stage.hidden = true
   stopButton.hidden = true
   hero.hidden = false
-  setStarting(false)
+  setStarting(null)
   document.body.dataset.mode = 'hero'
   delete document.body.dataset.emotion
 }
