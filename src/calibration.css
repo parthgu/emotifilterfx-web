@@ -1,12 +1,7 @@
 /* ---------- Calibration ---------- */
 
-/* The action sits in the navigation bar, beside "Turn off camera". The auto
-   margin takes up the free space, so the two stay together on the right. */
-#calibrate {
-  margin-left: auto;
-  margin-right: 22px;
-  white-space: nowrap;
-}
+/* The action sits in the navigation bar, beside "Turn off camera"; style.css
+   lays the bar out. */
 
 /* ---------- The calibration step ---------- */
 
@@ -317,10 +312,6 @@
 }
 
 @media (max-width: 480px) {
-  #calibrate {
-    margin-right: 16px;
-  }
-
   .calibration-card {
     gap: 12px;
     padding: 12px 12px 12px 14px;
