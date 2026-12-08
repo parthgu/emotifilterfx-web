@@ -207,6 +207,23 @@ body[data-mode='camera'] .nav {
   color: #ffffff;
 }
 
+/* An icon on its own, such as the GitHub link: a round fill the same height
+   as a labelled button's. */
+.icon-button {
+  --pad-x: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px;
+  text-decoration: none;
+}
+
+.icon-button svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
 main {
   flex: 1;
   min-height: 0;
@@ -324,6 +341,33 @@ main {
   font-size: 12px;
   line-height: 1.35;
   color: var(--text-secondary);
+  text-wrap: balance;
+}
+
+/* The credit follows the note on the same line, set off by a dot. Where the
+   line is too narrow it moves down whole rather than splitting. */
+.credit {
+  white-space: nowrap;
+}
+
+.credit::before {
+  content: '·';
+  margin: 0 0.45em 0 0.2em;
+}
+
+.footnote a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 2px;
+  transition: color 200ms var(--ease), text-decoration-color 200ms var(--ease);
+}
+
+@media (hover: hover) {
+  .footnote a:hover {
+    color: var(--text);
+    text-decoration-color: currentColor;
+  }
 }
 
 /* ---------- Camera screen ---------- */

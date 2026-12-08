@@ -26,6 +26,7 @@ const startButton = document.querySelector<HTMLButtonElement>('#start')!
 const startCamera = setupStartButton(startButton)
 const fileButton = document.querySelector<HTMLButtonElement>('#choose-file')!
 const stopButton = document.querySelector<HTMLButtonElement>('#stop')!
+const githubLink = document.querySelector<HTMLAnchorElement>('#github')!
 const status = document.querySelector<HTMLElement>('#status')!
 const capsuleLabel = document.querySelector<HTMLElement>('#capsule-label')!
 const hint = document.querySelector<HTMLElement>('#hint')!
@@ -207,6 +208,7 @@ async function show(next: FrameSource): Promise<void> {
     stopButton.removeAttribute('aria-label')
   }
   stopButton.hidden = false
+  githubLink.hidden = true
   calibration.setLive(next.kind === 'camera')
   document.body.dataset.mode = 'camera'
   debug.setShowing(true)
@@ -229,6 +231,7 @@ function stop(): void {
 
   stage.hidden = true
   stopButton.hidden = true
+  githubLink.hidden = false
   hero.hidden = false
   setStarting(null)
   document.body.dataset.mode = 'hero'
