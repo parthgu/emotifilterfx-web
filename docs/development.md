@@ -48,6 +48,7 @@ are saved or the tab closes.
 | --- | --- |
 | `index.html` | The page: opening screen, top bar, picture frame and capture controls |
 | `src/main.ts` | Camera, render loop and on-screen readout |
+| `src/start-button.ts`, `src/start-button.css` | The Start camera button while the camera starts: its spinner, label and width |
 | `src/media.ts` | Opening a photo or video file, by button or by drag and drop |
 | `src/tracker.ts` | Loads the face tracker |
 | `src/emotion.ts` | Turns scores into an expression, or neutral |
