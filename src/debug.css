@@ -4,8 +4,14 @@
    Colours come from style.css. */
 
 /* The button is a ghost button like its neighbours in the navigation bar,
-   and style.css lays the bar out. While the view is on it keeps the fill a
-   ghost button has when pressed, so the state shows without hovering. */
+   and style.css lays the bar out. Its label is yellow whether the view is
+   off or on. */
+#debug {
+  --tone: var(--debug);
+}
+
+/* While the view is on it keeps the fill a ghost button has when pressed, so
+   the state shows without hovering. */
 #debug[aria-pressed='true'] {
   background: var(--ghost-active);
   color: var(--ghost-label);
@@ -313,24 +319,10 @@
   display: none;
 }
 
-/* On a phone the bar has no room for a third action beside the wordmark, so
-   "Turn off camera" reads "Turn off". The second word stays in the button's
-   accessible name. */
-@media (max-width: 440px) {
-  #stop .wide {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* The narrowest phones: with three actions the bar is still a few pixels
-   short, so while the picture is showing it gives up some side padding and
-   the buttons some of theirs. */
-@media (max-width: 374px) {
+/* The narrowest phones: with three actions beside the wordmark the bar is a
+   few pixels short, so while the picture is showing it gives up some side
+   padding and the buttons some of theirs. */
+@media (max-width: 350px) {
   body[data-mode='camera'] .nav {
     padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   }

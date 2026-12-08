@@ -7,11 +7,12 @@
   --hairline: rgba(0, 0, 0, 0.1);
   --accent: #0071e3;
   --accent-hover: #0077ed;
-  /* A ghost button (.text-button): the fill behind it when hovered and when
-     pressed, and its label over that fill, deepened to stay easy to read. */
-  --ghost-hover: color-mix(in srgb, var(--accent) 10%, transparent);
-  --ghost-active: color-mix(in srgb, var(--accent) 18%, transparent);
-  --ghost-label: color-mix(in srgb, var(--accent) 80%, #000000);
+  /* The Stop button in the navigation bar: Apple's system red. */
+  --stop: #ff3b30;
+  /* The Debug button: Apple's system yellow. On a light page that is #ffcc00,
+     which cannot be read as text, so here it is darkened until it can be
+     (4.6 to 1 on --page). */
+  --debug: #876c00;
   --frame-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);
 
   /* Status colours, tuned to read on the dark capsule over video. */
@@ -40,9 +41,8 @@
     --hairline: rgba(255, 255, 255, 0.14);
     --accent: #0a84ff;
     --accent-hover: #2b95ff;
-    --ghost-hover: color-mix(in srgb, var(--accent) 20%, transparent);
-    --ghost-active: color-mix(in srgb, var(--accent) 32%, transparent);
-    --ghost-label: var(--accent-hover);
+    --stop: #ff453a;
+    --debug: #ffd60a;
     --frame-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
   }
 }
@@ -100,14 +100,20 @@ body[data-mode='camera'] .nav {
 }
 
 /* A ghost button: only a label at rest, with a soft fill behind it when
-   hovered or pressed. */
+   hovered or pressed. --tone is the colour of its label. The fills are mixed
+   from it, and so is the label over a fill, which is deepened on a light page
+   and lightened on a dark one to stay easy to read. */
 .text-button {
+  --tone: var(--accent);
+  --ghost-hover: color-mix(in srgb, var(--tone) 10%, transparent);
+  --ghost-active: color-mix(in srgb, var(--tone) 18%, transparent);
+  --ghost-label: color-mix(in srgb, var(--tone) 80%, #000000);
   --pad-x: 12px;
   padding: 7px var(--pad-x);
   border: 0;
   border-radius: 980px;
   background: none;
-  color: var(--accent);
+  color: var(--tone);
   font: inherit;
   font-size: 15px;
   line-height: 1.2;
@@ -115,6 +121,14 @@ body[data-mode='camera'] .nav {
   -webkit-tap-highlight-color: transparent;
   transition: background-color 200ms var(--ease), color 200ms var(--ease),
     opacity 200ms var(--ease);
+}
+
+@media (prefers-color-scheme: dark) {
+  .text-button {
+    --ghost-hover: color-mix(in srgb, var(--tone) 20%, transparent);
+    --ghost-active: color-mix(in srgb, var(--tone) 32%, transparent);
+    --ghost-label: color-mix(in srgb, var(--tone) 86%, #ffffff);
+  }
 }
 
 /* Only where the pointer can hover: on a touch screen the hover state stays
@@ -140,6 +154,12 @@ body[data-mode='camera'] .nav {
 
 .nav .text-button {
   white-space: nowrap;
+}
+
+/* It ends what is showing, so it is red, as an action that ends something is
+   on Apple's platforms. It reads "Stop" for the camera and "Close" for a file. */
+#stop {
+  --tone: var(--stop);
 }
 
 /* The padding is there for the fill. Pull the last button on show back by
@@ -224,8 +244,15 @@ main {
   transition: background-color 200ms var(--ease), opacity 200ms var(--ease);
 }
 
-.primary:hover:not(:disabled) {
+/* Hover lightens it and a press darkens it. Neither applies while it shows
+   the wait for the camera; see start-button.css. */
+.primary:hover:not(:disabled, [aria-busy='true']) {
   background: var(--accent-hover);
+}
+
+.primary:active:not(:disabled, [aria-busy='true']) {
+  background: color-mix(in srgb, var(--accent) 86%, #000000);
+  transition-duration: 0ms;
 }
 
 .primary:disabled {
@@ -240,6 +267,16 @@ main {
   font-size: 15px;
   line-height: 1.4;
   color: var(--text);
+}
+
+/* A message longer than one line, such as a camera error, runs on below
+   without moving the headline and buttons above it: the line keeps its height
+   and the rest spills into the room under it. A short window has no room
+   there, so in one the line grows instead. */
+@media (min-height: 600px) {
+  .status {
+    height: 1.4em;
+  }
 }
 
 .footnote {
