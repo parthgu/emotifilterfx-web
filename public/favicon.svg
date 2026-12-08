@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#1d1530"/>
-  <g fill="none" stroke-width="5" stroke-linecap="round">
-    <path d="M12 44a20 20 0 0 1 40 0" stroke="#ff5a5a"/>
-    <path d="M18 44a14 14 0 0 1 28 0" stroke="#ffe84a"/>
-    <path d="M24 44a8 8 0 0 1 16 0" stroke="#38bdf8"/>
+<!-- Drawn with blobatar 2.7.0 (https://blobatar.dev, MIT): the idle pose in the app's blue. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 10 80 80">
+  <path fill="#0071e3" d="M88 50C88 72.96 72.96 88 50 88C27.04 88 12 72.96 12 50C12 27.04 27.04 12 50 12C72.96 12 88 27.04 88 50Z"/>
+  <g fill="#ffffff">
+    <path d="M40.8 50C40.8 62.76 40.8 62.76 36.81 62.76C32.82 62.76 32.82 62.76 32.82 50C32.82 37.23 32.82 37.23 36.81 37.23C40.8 37.23 40.8 37.23 40.8 50Z"/>
+    <path d="M67.18 50C67.18 62.76 67.18 62.76 63.19 62.76C59.2 62.76 59.2 62.76 59.2 50C59.2 37.23 59.2 37.23 63.19 37.23C67.18 37.23 67.18 37.23 67.18 50Z"/>
   </g>
 </svg>
