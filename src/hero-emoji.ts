@@ -1,4 +1,6 @@
 import './hero-emoji.css'
+import { makeBlobs } from './hero-blobs.ts'
+import { drawnTiles } from './hero-faces.ts'
 
 // One face per tile, in the order hero-emoji.css places them: the pair above
 // the headline, the pair out to its sides, the pair beside the buttons. A
@@ -37,23 +39,37 @@ export function setupHeroEmoji(): void {
   const wordmark = document.querySelector<HTMLElement>('.wordmark')
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const finePointer = matchMedia('(pointer: fine)')
+  // A trial, on this branch only: three looks for the floating faces, chosen
+  // in the URL so they can be compared. `?hero=blobs` (also what shows with
+  // no option) is live blobatars, `?hero=tiles` is drawn tiles and
+  // `?hero=emoji` is the emoji. `?faces=` picks which blobs or tiles show;
+  // see hero-blobs.ts and hero-faces.ts.
+  const options = new URLSearchParams(location.search)
+  const asked = options.get('hero')
+  const look = asked === 'emoji' || asked === 'tiles' ? asked : 'blobs'
+  const blobs = look === 'blobs' ? makeBlobs(options.get('faces'), options.get('travel')) : null
+  const tiles = look === 'tiles' ? drawnTiles(options.get('faces')) : null
 
   // The tiles live outside the opening screen, which is hidden the moment the
   // camera starts: they have to stay on show a little longer to leave.
   const layer = document.createElement('div')
   layer.className = 'hero-emoji'
   layer.setAttribute('aria-hidden', 'true')
-  const marks = FACES.map((face) => {
+  if (look !== 'emoji') layer.dataset.faces = look
+  const marks = FACES.map((face, place) => {
     const mark = document.createElement('span')
     mark.className = 'hero-emoji-mark'
     const tile = document.createElement('span')
     tile.className = 'hero-emoji-tile'
-    tile.textContent = face
+    if (blobs) tile.append(blobs.faces[place])
+    else if (tiles) tile.innerHTML = tiles[place]
+    else tile.textContent = face
     mark.append(tile)
     return mark
   })
   layer.append(...marks)
   document.body.append(layer)
+  blobs?.fit()
 
   /** Tells the stylesheet where the headline and the button are, and drops any tile with no room. */
   function place(): void {
@@ -113,7 +129,15 @@ export function setupHeroEmoji(): void {
 
   function sync(): void {
     const home = document.body.dataset.mode !== 'camera'
+    if (home && layer.hidden) {
+      // Back from being put away. The tiles are laid out once more before
+      // they are marked as showing, so they have somewhere to fly in from.
+      layer.hidden = false
+      void layer.offsetWidth
+    }
     layer.toggleAttribute('data-home', home)
+    // The blobs' eyes follow the pointer only on the opening screen.
+    blobs?.watch(home)
 
     // The pointer is only listened to on the opening screen, with a mouse or
     // trackpad, and with motion allowed. Nothing runs while the camera is on.
@@ -126,7 +150,7 @@ export function setupHeroEmoji(): void {
       return
     }
     following = new AbortController()
-    const options = { signal: following.signal, passive: true }
+    const listening = { signal: following.signal, passive: true }
     hero!.addEventListener(
       'pointermove',
       (event) => {
@@ -134,9 +158,9 @@ export function setupHeroEmoji(): void {
         // At most one update a frame, however fast the events arrive.
         frame ||= requestAnimationFrame(lean)
       },
-      options,
+      listening,
     )
-    hero!.addEventListener('pointerleave', rest, options)
+    hero!.addEventListener('pointerleave', rest, listening)
   }
 
   // The tiles fly in from the style they have when the page first lays them
@@ -145,6 +169,23 @@ export function setupHeroEmoji(): void {
   if (reduceMotion.matches) sync()
   place()
   sync()
+
+  // A blob that has finished moving aims its eyes from where it is now. And
+  // once the last tile has left, the whole layer is put away, so the blobs'
+  // breathing and blinking stop costing anything while the camera is on.
+  let settling = 0
+  layer.addEventListener('transitionend', (event) => {
+    const away = !layer.hasAttribute('data-home')
+    if (event.target === layer && event.propertyName === 'visibility' && away) {
+      layer.hidden = true
+      return
+    }
+    if (!blobs || away) return
+    settling ||= requestAnimationFrame(() => {
+      settling = 0
+      blobs.moved()
+    })
+  })
 
   new MutationObserver(sync).observe(document.body, {
     attributes: true,
