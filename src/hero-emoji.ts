@@ -70,7 +70,6 @@ export function setupHeroEmoji(): void {
   })
   layer.append(...marks)
   document.body.append(layer)
-  blobs?.fit()
 
   /** Tells the stylesheet where the headline and the button are, and drops any tile with no room. */
   function place(): void {
@@ -176,6 +175,7 @@ export function setupHeroEmoji(): void {
   // out, which place() makes it do. With reduced motion they are marked as
   // showing before that, so they are simply there.
   if (reduceMotion.matches) sync()
+  blobs?.fit()
   place()
   sync()
 
