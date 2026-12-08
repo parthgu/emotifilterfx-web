@@ -25,7 +25,7 @@ The file is read on the device and shown the right way round (the camera picture
 mirrored like a selfie; files are not). A video plays muted on a loop. **Close** lets go
 of the file and returns to the opening screen. Which formats open depends on the browser:
 JPEG, PNG, WebP, MP4 and WebM work almost everywhere.
-The shutter under the picture works on a file too and saves it as shown, not mirrored.
+The shutter under the picture works on a file too and captures it as shown, not mirrored.
 
 `npm run build` writes a static site to `dist/` that can be hosted anywhere.
 
@@ -120,17 +120,37 @@ not on it, so it never appears in a saved photo or video.
 
 ## Photos and video
 
-Under the picture there is a shutter button and a Photo / Video switch. Both save what the
-frame shows: the mirrored camera picture with its filters.
+Under the picture there is a shutter button and a Photo / Video switch. Both capture what
+the frame shows: the mirrored camera picture with its filters.
 
 - **Photo** — a PNG at the camera's full resolution.
 - **Video** — up to 15 seconds, no sound. MP4 where the browser can record it, otherwise
   WebM. If the browser cannot record at all, only the photo button is shown.
 
-Where the browser can share files, the result opens the system share sheet; otherwise it is
-downloaded. A video that reaches the 15 second limit shows a **Share video** button instead,
-because browsers only open the share sheet after a tap. Files are named like
-`emotifilterfx-2026-12-07-153012.png`. Nothing is uploaded.
+A capture is not saved straight away. It leaves the picture with the genie effect, the one
+macOS uses to pour a window into the Dock, and lands on a small stack of thumbnails in the
+bottom right corner of the window, newest on top. With reduced motion turned on in the
+system settings it fades in on the stack instead.
+
+- The stack stays where it is, with everything in it, when the camera is turned off and on
+  again. It is not shown at all while there are no captures.
+- Pressing the stack opens the gallery: every capture from this visit, newest first. A
+  video shows its length, and a tick marks the ones already saved or shared.
+- Pressing a capture shows it larger, where a video plays, with **Save** (a download),
+  **Share** (the system share sheet, in browsers that can share files) and **Delete**,
+  which asks first.
+- **Save all** in the gallery downloads every capture not yet saved. A browser may ask
+  before it lets a page save several files.
+
+Captures are held in the tab's memory and nowhere else, so nothing is written to the
+device until you save it, and nothing is uploaded. Closing or reloading the tab loses the
+ones that were not saved. Browsers that can warn about that do so while any capture is
+unsaved; phone browsers mostly cannot, so save before leaving. Files are named like
+`emotifilterfx-2026-12-07-153012.png`.
+
+Both the gallery and the larger view work from the keyboard: Tab moves between the
+captures and the actions, Enter opens or presses, and Escape closes and returns to where
+you were.
 
 ## Development options
 
@@ -155,5 +175,8 @@ because browsers only open the share sheet after a tap. Files are named like
 | `src/filters/` | One drawing per expression: rainbow, tears, burst, steam, twinkle |
 | `src/picker.ts`, `src/picker.css` | The filter picker and its expression levels |
 | `src/capture.ts`, `src/capture.css` | Photo and video capture, and its controls |
+| `src/gallery.ts`, `src/gallery.css` | The stack of captures, the gallery and the larger view |
+| `src/genie.ts` | The genie effect that carries a capture to the stack |
+| `src/png.ts`, `src/png-worker.ts` | Writes a photo's file on a worker thread, so a busy page does not hold it up |
 | `public/models/` | The face tracking model |
 | `scripts/copy-wasm.mjs` | Copies MediaPipe's runtime into `public/wasm` before dev and build |
