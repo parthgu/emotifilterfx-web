@@ -57,6 +57,7 @@ are saved or the tab closes.
 | `src/filters/` | One drawing per expression |
 | `src/picker.ts`, `src/picker.css` | The filter picker and its expression levels |
 | `src/capture.ts`, `src/capture.css` | Photo and video capture, and its controls |
+| `src/portrait.ts`, `src/portrait.css` | The camera's picture on a phone-sized screen: its shape, the crop, and the layout around it |
 | `src/gallery.ts`, `src/gallery.css` | The stack of captures, the gallery and the larger view |
 | `src/genie.ts` | The genie effect that carries a capture to the stack |
 | `src/png.ts`, `src/png-worker.ts` | Writes a photo's file on a worker thread, so a busy page does not hold it up |

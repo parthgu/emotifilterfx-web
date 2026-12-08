@@ -2,9 +2,14 @@ import './portrait.css'
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
 
 /**
- * The vertical picture. On a window the size of a phone held upright the
- * camera's picture is 9:16, and so is every photo and video taken from it.
- * A photo or video file that is opened keeps its own shape on every screen.
+ * The camera's picture on a phone-sized window. Held upright, the picture is
+ * vertical, 9:16, and so is every photo and video taken from it. On its side
+ * the picture is the camera's own wide one. Either way the page is laid out
+ * like a phone's camera, with the picture filling the window and the
+ * controls over it; portrait.css does that.
+ *
+ * A photo or video file that is opened keeps its own shape and the ordinary
+ * layout on every screen.
  */
 
 export interface Size {
@@ -17,15 +22,49 @@ export interface Size {
  * upright gives (720 by 1280), so nothing is cut from it there, and it is
  * the shape phones show video in.
  */
-export const TALL_RATIO = 9 / 16
+const TALL_RATIO = 9 / 16
 
 /**
- * "The size of a phone": a window no wider than 600 pixels and taller than
- * it is wide. That is a phone held upright, and a desktop window narrowed to
- * the same size. A phone on its side is wider than 600, so it keeps the wide
- * picture. portrait.css lays the page out for the vertical picture.
+ * "The size of a phone", held upright: a window no wider than 600 pixels and
+ * taller than it is wide. That is a phone, and a desktop window narrowed to
+ * the same size. The camera's picture is the vertical one here.
  */
 const PHONE_SIZED = matchMedia('(max-width: 600px) and (orientation: portrait)')
+
+/**
+ * A phone on its side: a window no taller than 500 pixels and wider than it
+ * is tall. The camera's picture stays the wide one, as the camera gives it.
+ */
+const ON_ITS_SIDE = matchMedia('(max-height: 500px) and (orientation: landscape)')
+
+/**
+ * The shape to cut upright frames to on a phone on its side. A phone that
+ * has just been turned sends a few more upright frames before its wide ones
+ * arrive, and showing those whole would make the page jump.
+ */
+const WIDE_RATIO = 16 / 9
+
+/**
+ * The shape to cut the camera's `frame` to, as width over height, or null to
+ * show it whole. `tall` is what `CameraShape.follow` returned for this frame.
+ */
+export function cameraRatio(tall: boolean, frame: Size): number | null {
+  if (tall) return TALL_RATIO
+  return ON_ITS_SIDE.matches && frame.height > frame.width ? WIDE_RATIO : null
+}
+
+/** How portrait.css lays the page out: around a vertical picture, or a wide one on a short window. */
+export type CameraLayout = 'tall' | 'side'
+
+/**
+ * The camera layout for the picture as it is now, or null for the ordinary
+ * layout. `tall` is what `CameraShape.follow` returned for this frame, so a
+ * picture held in its shape by a recording keeps the layout that suits it.
+ */
+export function cameraLayout(tall: boolean, picture: Size): CameraLayout | null {
+  if (tall) return 'tall'
+  return ON_ITS_SIDE.matches && picture.width > picture.height ? 'side' : null
+}
 
 /** The part of a camera frame that is shown, and the size it is drawn at. */
 export interface View {

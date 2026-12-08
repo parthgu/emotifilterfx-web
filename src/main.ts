@@ -11,7 +11,7 @@ import { MediaFileError, onFileChosen, openMedia } from './media.ts'
 import type { FrameSource } from './media.ts'
 import { setupPicker } from './picker.ts'
 import type { Choice } from './picker.ts'
-import { facesInView, shapeCamera, TALL_RATIO, viewOf } from './portrait.ts'
+import { cameraLayout, cameraRatio, facesInView, shapeCamera, viewOf } from './portrait.ts'
 import type { CameraShape } from './portrait.ts'
 import { createTracker, MAX_FACES } from './tracker.ts'
 
@@ -54,8 +54,8 @@ trackerReady.catch(() => {
 
 // Where the picture comes from: the camera, or a photo or video file.
 let source: FrameSource | null = null
-// The shape of the camera's picture: vertical on a phone-sized window. Null
-// while the camera is off. See portrait.ts.
+// The shape of the camera's picture: vertical on a phone-sized window held
+// upright. Null while the camera is off. See portrait.ts.
 let cameraShape: CameraShape | null = null
 let running = false
 // True from pressing Start or choosing a file until the picture is showing.
@@ -224,23 +224,27 @@ function runLoop(tracker: FaceLandmarker, from: FrameSource): void {
     const size = from.size()
     if (!size) return
 
-    // On a phone-sized window the camera's picture is vertical: the middle
-    // of the frame, cut to 9:16. While a video is being recorded the picture
+    // On a phone-sized window held upright the camera's picture is vertical:
+    // the middle of the frame, cut to 9:16. While a video is being recorded the picture
     // keeps the size the recording started with, whatever the window and the
     // camera do. A file is always shown whole.
     const recording = capture.recording
     const tall = from.kind === 'camera' && (cameraShape?.follow(recording) ?? false)
     const kept = recording && canvas.width > 0 ? { width: canvas.width, height: canvas.height } : null
-    const view = viewOf(size, tall ? TALL_RATIO : null, kept)
+    const view = viewOf(size, from.kind === 'camera' ? cameraRatio(tall, size) : null, kept)
     const { width, height } = view
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
       canvas.height = height
       stage.style.setProperty('--ratio', String(width / height))
+      // The same number where the capture stack can read it; see portrait.css.
+      document.body.style.setProperty('--picture-ratio', String(width / height))
     }
-    // portrait.css lays the page out around the vertical picture.
-    if ((document.body.dataset.picture === 'tall') !== tall) {
-      if (tall) document.body.dataset.picture = 'tall'
+    // On a phone-sized window portrait.css lays the page out like a phone's
+    // camera, around the camera's picture.
+    const layout = from.kind === 'camera' ? cameraLayout(tall, view) : null
+    if (document.body.dataset.picture !== (layout ?? undefined)) {
+      if (layout) document.body.dataset.picture = layout
       else delete document.body.dataset.picture
     }
 
