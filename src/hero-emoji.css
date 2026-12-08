@@ -18,10 +18,12 @@
   --px: 0px;
   --py: 0px;
 
-  /* Covers the first screenful of the page, and outlives the opening screen:
-     the tiles are still on their way out after it has gone. */
+  /* Covers the first screenful of the page. */
   position: absolute;
   inset: 0;
+  /* Behind everything else on the page: the opening screen's words are drawn
+     over a tile if the two ever meet. */
+  z-index: -1;
   /* A tile starting its flight beyond the window's edge adds no scrollbar. */
   overflow: hidden;
   overflow: clip;
@@ -49,13 +51,6 @@
   }
 }
 
-/* The words always win: if a long status message ever reaches a tile, it is
-   drawn over the tile, not under it. */
-.hero-copy {
-  position: relative;
-  z-index: 1;
-}
-
 /* A tile's place, and its lean towards the pointer. --x is measured from the
    middle of the page and --y from the top; --depth is how strongly it leans. */
 .hero-emoji-mark {
@@ -78,7 +73,7 @@
    up after flying out: pushed away from the headline by --fx and --fy, turned
    and shrunk, and see-through. --d is its turn: the tiles come in one after
    another once the headline has had 0.38s to arrive, and go out in the same
-   order with no wait, so the largest are the first off the camera's picture. */
+   order with no wait. */
 .hero-emoji-tile {
   display: grid;
   place-items: center;

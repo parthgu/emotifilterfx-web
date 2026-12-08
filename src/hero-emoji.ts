@@ -28,13 +28,14 @@ function pageTop(element: HTMLElement): number {
 /**
  * Puts the floating emoji around the opening screen's headline. They fly in
  * when the opening screen shows, lean towards the pointer while it is over
- * that screen, and fly back out when `body[data-mode]` turns to `camera`.
- * Nothing else has to tell them: they watch that attribute themselves.
+ * that screen, and fly back out when the camera or a file is asked for.
+ * Nothing else has to tell them: they watch `body[data-mode]` and the Start
+ * camera button themselves.
  */
 export function setupHeroEmoji(): void {
   const hero = document.querySelector<HTMLElement>('#hero')
   const headline = hero?.querySelector<HTMLElement>('h1')
-  const button = hero?.querySelector<HTMLElement>('#start')
+  const button = hero?.querySelector<HTMLButtonElement>('#start')
   if (!hero || !headline || !button) return
   const wordmark = document.querySelector<HTMLElement>('.wordmark')
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -50,8 +51,8 @@ export function setupHeroEmoji(): void {
   const blobs = look === 'blobs' ? makeBlobs(options.get('faces'), options.get('travel')) : null
   const tiles = look === 'tiles' ? drawnTiles(options.get('faces')) : null
 
-  // The tiles live outside the opening screen, which is hidden the moment the
-  // camera starts: they have to stay on show a little longer to leave.
+  // The tiles live outside the opening screen's own layout, so that its rise
+  // into place on load does not carry them with it.
   const layer = document.createElement('div')
   layer.className = 'hero-emoji'
   layer.setAttribute('aria-hidden', 'true')
@@ -128,7 +129,15 @@ export function setupHeroEmoji(): void {
   let following: AbortController | null = null
 
   function sync(): void {
-    const home = document.body.dataset.mode !== 'camera'
+    // The tiles leave as soon as the camera or a file is asked for, which is
+    // when main.ts disables the Start camera button, so they are usually gone
+    // by the time the picture shows. If asking fails, the button comes back
+    // on and so do they.
+    const showing = document.body.dataset.mode === 'camera'
+    const home = !showing && !button!.disabled
+    // Any still leaving when the picture shows go at once, as the rest of the
+    // opening screen does: a tile is never drawn over the camera.
+    if (showing) layer.hidden = true
     if (home && layer.hidden) {
       // Back from being put away. The tiles are laid out once more before
       // they are marked as showing, so they have somewhere to fly in from.
@@ -172,7 +181,7 @@ export function setupHeroEmoji(): void {
 
   // A blob that has finished moving aims its eyes from where it is now. And
   // once the last tile has left, the whole layer is put away, so the blobs'
-  // breathing and blinking stop costing anything while the camera is on.
+  // breathing and blinking cost nothing while the camera is being waited for.
   let settling = 0
   layer.addEventListener('transitionend', (event) => {
     const away = !layer.hasAttribute('data-home')
@@ -191,6 +200,7 @@ export function setupHeroEmoji(): void {
     attributes: true,
     attributeFilter: ['data-mode'],
   })
+  new MutationObserver(sync).observe(button, { attributes: true, attributeFilter: ['disabled'] })
   reduceMotion.addEventListener('change', sync)
   finePointer.addEventListener('change', sync)
 }
