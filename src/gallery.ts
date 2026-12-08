@@ -1,5 +1,7 @@
 import './gallery.css'
 import { canFly, fly } from './genie.ts'
+import { entry, zip } from './zip.ts'
+import type { Entry } from './zip.ts'
 
 export type Kind = 'Photo' | 'Video'
 
@@ -54,8 +56,6 @@ interface Item {
 const PILE = 3
 /** Short side of a thumbnail in pixels: twice the size of the largest tile. */
 const THUMB_SIDE = 320
-/** Pause between files when saving several, which browsers need to keep them all. */
-const SAVE_GAP_MS = 350
 /** How long a press on a capture has to last to start selecting. */
 const HOLD_MS = 500
 /** A press that travels further than this, in pixels, is a scroll or a drag and not a hold. */
@@ -98,6 +98,15 @@ function download(file: File): void {
   link.remove()
   // The browser needs the address for a moment after the click.
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+/** For example `facey-2026-12-07-153012.zip`, in local time, like the captures in it. */
+function zipName(): string {
+  const now = new Date()
+  const two = (value: number) => String(value).padStart(2, '0')
+  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
+  const time = `${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
+  return `facey-${day}-${time}.zip`
 }
 
 function isCancel(error: unknown): boolean {
@@ -284,7 +293,7 @@ export function setupGallery(): Gallery {
   const selected = new Set<Item>()
   /** Waiting for a yes or no to deleting the selected captures. */
   let askingAboutSelected = false
-  /** Files are going out one after another, from Save all or from the selection. */
+  /** Captures are being read into a zip, from Save all or from the selection. */
   let saving = false
 
   /** A press on a tile that may turn out to be a hold. */
@@ -578,31 +587,51 @@ export function setupGallery(): Gallery {
   })
 
   /**
-   * Downloads these one after another, oldest first, and marks them saved.
-   * Resolves with the ones that were saved.
+   * Downloads these and marks them saved: one as its own file, and several as
+   * one zip, oldest first, which browsers take more readily than a burst of
+   * downloads. Resolves with the ones that were saved, or with null if the
+   * zip could not be made.
    */
-  async function saveSeveral(list: Item[]): Promise<Item[]> {
+  async function saveSeveral(list: Item[]): Promise<Item[] | null> {
     saving = true
     renderGallery()
-    const done: Item[] = []
-    for (const item of [...list].reverse()) {
-      // Deleted while the ones before it were being saved.
-      if (!items.includes(item)) continue
-      download(item.file)
-      item.kept = true
-      done.push(item)
-      await new Promise((resolve) => setTimeout(resolve, SAVE_GAP_MS))
+    const oldestFirst = [...list].reverse()
+    const read = new Map<Item, Entry>()
+    let done: Item[] | null = null
+    try {
+      if (oldestFirst.length > 1) {
+        for (const item of oldestFirst) {
+          // Deleted while the ones before it were being read.
+          if (items.includes(item)) read.set(item, await entry(item.file))
+        }
+      }
+      // One deleted while it was being read is left out, as if never chosen.
+      const left = oldestFirst.filter((item) => items.includes(item))
+      if (left.length === 1) download(left[0].file)
+      else if (left.length > 1) download(zip(left.map((item) => read.get(item)!), zipName()))
+      for (const item of left) item.kept = true
+      done = left
+    } catch {
+      // Too large for a zip, or the browser ran out of memory reading the files.
     }
     saving = false
     sync()
     return done
   }
 
+  /** Said when `saveSeveral` could not make the zip. */
+  const zipFailed = 'Could not save them together. Try fewer at a time.'
+
+  /** How the captures went out, after what was saved. */
+  function howSaved(done: Item[]): string {
+    return done.length > 1 ? ', in one zip' : ''
+  }
+
   saveAll.addEventListener('click', () => {
     const waiting = items.filter((item) => !item.kept)
     if (saving || waiting.length === 0) return
     void saveSeveral(waiting).then((done) => {
-      renderGallery(`${counted(done.length, 'capture')} saved.`)
+      renderGallery(done ? `${counted(done.length, 'capture')} saved${howSaved(done)}.` : zipFailed)
     })
   })
 
@@ -610,7 +639,12 @@ export function setupGallery(): Gallery {
     const chosen = selection()
     if (saving || chosen.length === 0) return
     void saveSeveral(chosen).then((done) => {
-      const news = `${several(done)} saved.`
+      // Still selecting, so that fewer can be chosen and saved.
+      if (!done) {
+        renderGallery(zipFailed)
+        return
+      }
+      const news = `${several(done)} saved${howSaved(done)}.`
       // Still selecting what was saved: say so and go back to the gallery.
       // If not, Cancel or Escape got there first and only the news is left.
       if (selecting && chosen.every((item) => selected.has(item))) stopSelecting(news)
