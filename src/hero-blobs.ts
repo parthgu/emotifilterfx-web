@@ -1,16 +1,11 @@
-import './hero-emoji.css'
+import './hero-blobs.css'
+import { makeBlobs } from './blob-faces.ts'
 
-// One face per tile, in the order hero-emoji.css places them: the pair above
-// the headline, the pair out to its sides, the pair beside the buttons. A
-// spread of expressions with none of them the star; they are not a list of
-// the filters. All have been in every system's emoji font since 2012.
-const FACES = ['😉', '😠', '😄', '😮', '😢', '😱']
-
-// How far the tiles lean with the pointer at an edge of the opening screen:
-// half of this many pixels, times the tile's --depth in hero-emoji.css.
+// How far the blobs lean with the pointer at an edge of the opening screen:
+// half of this many pixels, times the blob's --depth in hero-blobs.css.
 const LEAN_X = 36
 const LEAN_Y = 28
-// A tile is left out when it would come this close to the top of the page or
+// A blob is left out when it would come this close to the top of the page or
 // to the wordmark.
 const CLEARANCE = 8
 
@@ -24,50 +19,55 @@ function pageTop(element: HTMLElement): number {
 }
 
 /**
- * Puts the floating emoji around the opening screen's headline. They fly in
- * when the opening screen shows, lean towards the pointer while it is over
- * that screen, and fly back out when `body[data-mode]` turns to `camera`.
- * Nothing else has to tell them: they watch that attribute themselves.
+ * Puts the floating blobs around the opening screen's headline: one creature
+ * in each of the app's moods. They fly in when the opening screen shows, lean
+ * towards the pointer while it is over that screen and watch it with their
+ * eyes, and fly back out when the camera or a file is asked for. Nothing else
+ * has to tell them: they watch `body[data-mode]` and the Start camera button
+ * themselves.
  */
-export function setupHeroEmoji(): void {
+export function setupHeroBlobs(): void {
   const hero = document.querySelector<HTMLElement>('#hero')
   const headline = hero?.querySelector<HTMLElement>('h1')
-  const button = hero?.querySelector<HTMLElement>('#start')
+  const button = hero?.querySelector<HTMLButtonElement>('#start')
   if (!hero || !headline || !button) return
   const wordmark = document.querySelector<HTMLElement>('.wordmark')
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const finePointer = matchMedia('(pointer: fine)')
+  const blobs = makeBlobs()
 
-  // The tiles live outside the opening screen, which is hidden the moment the
-  // camera starts: they have to stay on show a little longer to leave.
+  // The blobs live outside the opening screen's own layout, so that its rise
+  // into place on load does not carry them with it. Each has two wrappers:
+  // the mark holds its place and its lean, the flight its way in and out.
   const layer = document.createElement('div')
-  layer.className = 'hero-emoji'
+  layer.className = 'hero-blobs'
   layer.setAttribute('aria-hidden', 'true')
-  const marks = FACES.map((face) => {
+  const marks = blobs.faces.map((face) => {
     const mark = document.createElement('span')
-    mark.className = 'hero-emoji-mark'
-    const tile = document.createElement('span')
-    tile.className = 'hero-emoji-tile'
-    tile.textContent = face
-    mark.append(tile)
+    mark.className = 'hero-blob-mark'
+    const flight = document.createElement('span')
+    flight.className = 'hero-blob-flight'
+    flight.append(face)
+    mark.append(flight)
     return mark
   })
   layer.append(...marks)
   document.body.append(layer)
 
-  /** Tells the stylesheet where the headline and the button are, and drops any tile with no room. */
+  /** Tells the stylesheet where the headline and the button are, and drops any blob with no room. */
   function place(): void {
-    // Hidden, the opening screen has no layout; the tiles leave from where they were.
+    // Hidden, the opening screen has no layout; the blobs stay where they were.
     if (hero!.hidden) return
     const headlineTop = pageTop(headline!)
     const buttonTop = pageTop(button!)
     layer.style.setProperty('--headline', `${headlineTop}px`)
+    layer.style.setProperty('--headline-end', `${headlineTop + headline!.offsetHeight}px`)
     layer.style.setProperty('--button', `${buttonTop}px`)
     layer.style.setProperty('--button-end', `${buttonTop + button!.offsetHeight}px`)
 
-    // In a short window the headline sits near the top, and a tile above it
-    // could be cut off by the window's edge or land on the wordmark. Then the
-    // whole row above the headline goes, so what is left stays even.
+    // In a short window the headline sits near the top, and a blob above it
+    // could be cut off by the window's edge or land on the wordmark. Then
+    // every blob above the headline goes, so what is left stays even.
     const wordRight = wordmark ? wordmark.offsetLeft + wordmark.offsetWidth + CLEARANCE : 0
     const wordBottom = wordmark ? pageTop(wordmark) + wordmark.offsetHeight + CLEARANCE : 0
     const above = marks.filter((mark) => mark.offsetTop + mark.offsetHeight <= headlineTop)
@@ -99,7 +99,7 @@ export function setupHeroEmoji(): void {
     layer.style.setProperty('--py', `${y.toFixed(1)}px`)
   }
 
-  /** Back to where the tiles sit with no pointer; they ease there in CSS. */
+  /** Back to where the blobs sit with no pointer; they ease there in CSS. */
   function rest(): void {
     if (frame) cancelAnimationFrame(frame)
     frame = 0
@@ -112,8 +112,24 @@ export function setupHeroEmoji(): void {
   let following: AbortController | null = null
 
   function sync(): void {
-    const home = document.body.dataset.mode !== 'camera'
+    // The blobs leave as soon as the camera or a file is asked for, which is
+    // when main.ts disables the Start camera button, so they are usually gone
+    // by the time the picture shows. If asking fails, the button comes back
+    // on and so do they.
+    const showing = document.body.dataset.mode === 'camera'
+    const home = !showing && !button!.disabled
+    // Any still leaving when the picture shows go at once, as the rest of the
+    // opening screen does: a blob is never drawn over the camera.
+    if (showing) layer.hidden = true
+    if (home && layer.hidden) {
+      // Back from being put away. The blobs are laid out once more before
+      // they are marked as showing, so they have somewhere to fly in from.
+      layer.hidden = false
+      void layer.offsetWidth
+    }
     layer.toggleAttribute('data-home', home)
+    // Their eyes follow the pointer only on the opening screen.
+    blobs.watch(home)
 
     // The pointer is only listened to on the opening screen, with a mouse or
     // trackpad, and with motion allowed. Nothing runs while the camera is on.
@@ -126,7 +142,7 @@ export function setupHeroEmoji(): void {
       return
     }
     following = new AbortController()
-    const options = { signal: following.signal, passive: true }
+    const listening = { signal: following.signal, passive: true }
     hero!.addEventListener(
       'pointermove',
       (event) => {
@@ -134,22 +150,41 @@ export function setupHeroEmoji(): void {
         // At most one update a frame, however fast the events arrive.
         frame ||= requestAnimationFrame(lean)
       },
-      options,
+      listening,
     )
-    hero!.addEventListener('pointerleave', rest, options)
+    hero!.addEventListener('pointerleave', rest, listening)
   }
 
-  // The tiles fly in from the style they have when the page first lays them
-  // out, which place() makes it do. With reduced motion they are marked as
-  // showing before that, so they are simply there.
+  // The blobs fly in from the style they have when the page first lays them
+  // out, which fit() and place() make it do. With reduced motion they are
+  // marked as showing before that, so they are simply there.
   if (reduceMotion.matches) sync()
+  blobs.fit()
   place()
   sync()
+
+  // A blob that has finished moving aims its eyes from where it is now. And
+  // once the last one has left, the whole layer is put away, so their
+  // breathing and blinking cost nothing while the camera is being waited for.
+  let settling = 0
+  layer.addEventListener('transitionend', (event) => {
+    const away = !layer.hasAttribute('data-home')
+    if (event.target === layer && event.propertyName === 'visibility' && away) {
+      layer.hidden = true
+      return
+    }
+    if (away) return
+    settling ||= requestAnimationFrame(() => {
+      settling = 0
+      blobs.moved()
+    })
+  })
 
   new MutationObserver(sync).observe(document.body, {
     attributes: true,
     attributeFilter: ['data-mode'],
   })
+  new MutationObserver(sync).observe(button, { attributes: true, attributeFilter: ['disabled'] })
   reduceMotion.addEventListener('change', sync)
   finePointer.addEventListener('change', sync)
 }
