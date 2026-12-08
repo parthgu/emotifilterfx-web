@@ -7,6 +7,7 @@ import { EmotionTracker, readScores } from './emotion.ts'
 import type { Emotion, ExpressionScores } from './emotion.ts'
 import { drawFilters } from './filters/index.ts'
 import { faceGeometry } from './geometry.ts'
+import { setupHeroEmoji } from './hero-emoji.ts'
 import { MediaFileError, onFileChosen, openMedia } from './media.ts'
 import type { FrameSource } from './media.ts'
 import { setupPicker } from './picker.ts'
@@ -42,6 +43,7 @@ const calibration = setupCalibration((active) => {
 const params = new URLSearchParams(location.search)
 const picker = setupPicker(canvas, params.get('force'))
 const debug = setupDebug(canvas, params.get('debug'))
+setupHeroEmoji()
 
 // Start downloading the tracker straight away so it is usually ready by the
 // time the visitor has pressed Start and allowed the camera.
