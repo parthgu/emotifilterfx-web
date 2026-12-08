@@ -1,7 +1,19 @@
 import './capture.css'
+import { copyPicture, setupGallery } from './gallery.ts'
+import type { Kind } from './gallery.ts'
+import { preparePng, writePng } from './png.ts'
 
 /** Longest video, in seconds. Recording stops by itself when it gets there. */
 const MAX_SECONDS = 15
+
+/** How long the shutter flash lasts, in milliseconds. */
+const FLASH_MS = 420
+/**
+ * How long a photo stays put under the flash before it leaves for the stack.
+ * Long enough for the flash to be seen as a flash, short enough not to feel
+ * like a wait.
+ */
+const FLASH_HOLD_MS = 140
 
 /**
  * Video formats to try, in order. MP4 with H.264 plays almost everywhere, so
@@ -16,7 +28,6 @@ const VIDEO_TYPES = [
 ]
 
 type Mode = 'photo' | 'video'
-type Kind = 'Photo' | 'Video'
 
 interface Recording {
   recorder: MediaRecorder
@@ -46,33 +57,10 @@ function fileName(extension: string): string {
   return `emotifilterfx-${day}-${time}.${extension}`
 }
 
-function canShare(file: File): boolean {
-  try {
-    return typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }) === true
-  } catch {
-    return false
-  }
-}
-
-function download(file: File): void {
-  const url = URL.createObjectURL(file)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.name
-  document.body.append(link)
-  link.click()
-  link.remove()
-  // The browser needs the address for a moment after the click.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
-
-function isCancel(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError'
-}
-
 /**
- * Wires up the photo and video controls under the frame. Both save what the
- * canvas shows, so the result is the mirrored picture with its filters.
+ * Wires up the photo and video controls under the frame. Both capture what
+ * the canvas shows, so the result is the mirrored picture with its filters.
+ * A finished photo or video goes to the gallery, which keeps it for the visit.
  */
 export function setupCapture(canvas: HTMLCanvasElement): Capture {
   const root = document.querySelector<HTMLElement>('#capture')!
@@ -95,6 +83,8 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
   note.hidden = true
   frame.append(flash, note)
 
+  const gallery = setupGallery()
+  preparePng()
   const videoType = pickVideoType(canvas)
   let mode: Mode = 'photo'
   let recording: Recording | null = null
@@ -147,40 +137,43 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
   }
 
   /**
-   * A button over the picture that opens the share sheet. Browsers only open
-   * the sheet in response to a tap or click, so this is how a video that
-   * stopped at the time limit gets shared.
+   * Hands a photo or video to the gallery. `picture` is a copy of the canvas
+   * from the moment of capture. While the picture is on screen the copy flies
+   * from it to the stack in the corner of the window, starting at once: a
+   * photo's `file` is a promise, because the file is still being written.
    */
-  function offerShare(file: File, kind: Kind): void {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.textContent = `Share ${kind.toLowerCase()}`
-    button.addEventListener('click', () => {
-      navigator.share({ files: [file] }).then(clearNote, (error: unknown) => {
-        if (isCancel(error)) return
-        download(file)
-        say(`${kind} saved`)
+  function keep(
+    file: File | Promise<File | null>,
+    kind: Kind,
+    picture: HTMLCanvasElement,
+    seconds?: number,
+    veil?: () => number,
+  ): void {
+    const showing = () => frame.getClientRects().length > 0
+    void gallery
+      .add({
+        file,
+        kind,
+        picture,
+        seconds,
+        veil,
+        from: showing()
+          ? {
+              rect: frame.getBoundingClientRect(),
+              radius: parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 0,
+            }
+          : null,
       })
-    })
-    showNote(button)
-    announce(`${kind} ready to share`)
-  }
-
-  /** Hands a finished photo or video to the visitor: share sheet, or a download. */
-  async function deliver(file: File, kind: Kind): Promise<void> {
-    const onScreen = frame.getClientRects().length > 0
-    if (!canShare(file)) {
-      download(file)
-      if (onScreen) say(`${kind} saved`)
-      return
-    }
-    try {
-      await navigator.share({ files: [file] })
-    } catch (error) {
-      if (isCancel(error)) return
-      if (onScreen) offerShare(file, kind)
-      else download(file)
-    }
+      .then((count) => {
+        if (count === null) {
+          if (showing()) say('Could not take the photo')
+          return
+        }
+        const text = `${kind} added to your captures. ${count} in total.`
+        // The status line here is hidden along with the camera screen.
+        if (showing()) announce(text)
+        else gallery.announce(text)
+      })
   }
 
   function takePhoto(): void {
@@ -190,20 +183,26 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
 
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
     flash.animate([{ opacity: reduceMotion ? 0.35 : 0.85 }, { opacity: 0 }], {
-      duration: 420,
+      duration: FLASH_MS,
       easing: 'ease-out',
     })
 
-    // toBlob copies the canvas as it is now and encodes it at full resolution.
-    canvas.toBlob((blob) => {
+    // The canvas is copied as it is now, and the file is written from the
+    // copy at full resolution while the flash plays.
+    const picture = copyPicture(canvas)
+    const name = fileName('png')
+    const file = writePng(picture).then((blob) => {
       takingPhoto = false
-      if (!blob) {
-        say('Could not take the photo')
-        return
-      }
-      announce('Photo taken')
-      void deliver(new File([blob], fileName('png'), { type: 'image/png' }), 'Photo')
-    }, 'image/png')
+      return blob ? new File([blob], name, { type: 'image/png' }) : null
+    })
+
+    // First the flash, like a shutter, then the copy leaves for the stack.
+    // The flash is still fading when it goes, so the copy is whitened by
+    // whatever is left of it and the two fade together. With reduced motion
+    // nothing flies, so there is nothing to hold back.
+    const flashNow = () => Number(getComputedStyle(flash).opacity) || 0
+    if (reduceMotion) keep(file, 'Photo', picture)
+    else window.setTimeout(() => keep(file, 'Photo', picture, undefined, flashNow), FLASH_HOLD_MS)
   }
 
   function showElapsed(seconds: number): void {
@@ -233,6 +232,7 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
 
     const chunks: Blob[] = []
     let failed = false
+    let startedAt = 0
     recorder.addEventListener('dataavailable', (event) => {
       if (event.data.size > 0) chunks.push(event.data)
     })
@@ -248,7 +248,8 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
         if (frame.getClientRects().length > 0) say('Recording failed')
         return
       }
-      void deliver(file, 'Video')
+      const seconds = Math.min(MAX_SECONDS, (performance.now() - startedAt) / 1000)
+      keep(file, 'Video', copyPicture(canvas), seconds)
     })
 
     try {
@@ -260,7 +261,7 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
       return
     }
 
-    const startedAt = performance.now()
+    startedAt = performance.now()
     recording = {
       recorder,
       startedAt,
@@ -280,7 +281,7 @@ export function setupCapture(canvas: HTMLCanvasElement): Capture {
     announce('Recording')
   }
 
-  /** Ends the recording; the file is delivered when the recorder has finished writing it. */
+  /** Ends the recording; the file goes to the gallery when the recorder has finished writing it. */
   function stopRecording(): void {
     if (!recording) return
     const { recorder, ticker, progress } = recording
