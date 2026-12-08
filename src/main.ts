@@ -1,4 +1,5 @@
 import './style.css'
+import { drawLogo } from './blob-faces.ts'
 import { setupCalibration } from './calibration-ui.ts'
 import { setupCapture } from './capture.ts'
 import { setupDebug } from './debug.ts'
@@ -50,6 +51,7 @@ const calibration = setupCalibration((active) => {
 const params = new URLSearchParams(location.search)
 const picker = setupPicker(canvas, params.get('force'))
 const debug = setupDebug(canvas, params.get('debug'))
+drawLogo(document.querySelector<HTMLElement>('#logo')!)
 setupHeroBlobs()
 
 // Start downloading the tracker straight away so it is usually ready by the

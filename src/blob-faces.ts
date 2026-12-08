@@ -90,15 +90,42 @@ function draw(mood: Mood): SVGSVGElement {
   return svg
 }
 
+/**
+ * Sizes a drawing to its box. The shapes are drawn at different sizes (a sun
+ * or a droplet smaller than a round one), so the drawing is scaled until its
+ * body is as wide or as tall as the box, and centred there. It has to be in
+ * the page for its body to be measured.
+ */
+function fitFace(svg: SVGSVGElement): void {
+  // The body is everything drawn before the eyes.
+  const body = svg.querySelector('.mo-eyes')?.previousElementSibling
+  if (!(body instanceof SVGGraphicsElement)) return
+  const box = body.getBBox()
+  const size = Math.max(box.width, box.height)
+  if (size === 0) return
+  const scale = 100 / size
+  const x = (50 - (box.x + box.width / 2)) * scale
+  const y = (50 - (box.y + box.height / 2)) * scale
+  svg.style.scale = scale.toFixed(4)
+  // A percentage of the drawing's own box, which is 100 units wide.
+  svg.style.translate = `${x.toFixed(2)}% ${y.toFixed(2)}%`
+}
+
+/**
+ * Puts the resting blue blob, the app icon, into `place`, beside the
+ * wordmark. It breathes and blinks as the floating ones do, but its eyes do
+ * not follow the pointer: no gaze driver is started for it.
+ */
+export function drawLogo(place: HTMLElement): void {
+  const svg = draw(MOODS[0])
+  place.append(svg)
+  fitFace(svg)
+}
+
 export interface Blobs {
   /** One drawing for each of the six places. */
   readonly faces: SVGSVGElement[]
-  /**
-   * Sizes each blob to its place. The shapes are drawn at different sizes (a
-   * sun or a droplet smaller than a round one), so each drawing is scaled
-   * until its body is as wide or as tall as the place, and centred there.
-   * Call it once the faces are in the page.
-   */
+  /** Sizes each blob to its place: see fitFace(). Call it once the faces are in the page. */
   fit(): void
   /** Starts or stops the eyes following the pointer. */
   watch(on: boolean): void
@@ -116,20 +143,7 @@ export function makeBlobs(): Blobs {
   return {
     faces,
     fit() {
-      for (const svg of faces) {
-        // The body is everything drawn before the eyes.
-        const body = svg.querySelector('.mo-eyes')?.previousElementSibling
-        if (!(body instanceof SVGGraphicsElement)) continue
-        const box = body.getBBox()
-        const size = Math.max(box.width, box.height)
-        if (size === 0) continue
-        const scale = 100 / size
-        const x = (50 - (box.x + box.width / 2)) * scale
-        const y = (50 - (box.y + box.height / 2)) * scale
-        svg.style.scale = scale.toFixed(4)
-        // A percentage of the drawing's own box, which is 100 units wide.
-        svg.style.translate = `${x.toFixed(2)}% ${y.toFixed(2)}%`
-      }
+      for (const svg of faces) fitFace(svg)
     },
     watch(on) {
       if (on === watching.length > 0) return
