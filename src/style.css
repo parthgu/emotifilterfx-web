@@ -338,8 +338,20 @@ main {
   margin: 0;
   padding: 0 0 max(22px, env(safe-area-inset-bottom));
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.35;
   color: var(--text-secondary);
+  text-wrap: balance;
+}
+
+/* The credit follows the note on the same line, set off by a dot. Where the
+   line is too narrow it moves down whole rather than splitting. */
+.credit {
+  white-space: nowrap;
+}
+
+.credit::before {
+  content: '·';
+  margin: 0 0.45em 0 0.2em;
 }
 
 .footnote a {
