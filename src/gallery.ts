@@ -242,7 +242,7 @@ export function setupGallery(): Gallery {
   const saveAll = button('text-button', 'Save all')
   const galleryClose = button('gallery-close', '')
   galleryClose.setAttribute('aria-label', 'Close')
-  galleryClose.append(svg('', '0 0 32 32', shape('path', { d: 'M11 11 21 21M21 11 11 21' })))
+  galleryClose.append(svg('', '0 0 28 28', shape('path', { d: 'M9.5 9.5 18.5 18.5M18.5 9.5 9.5 18.5' })))
   browseActions.append(selectButton, saveAll, galleryClose)
 
   // While selecting, the title gives way to the number selected and the
