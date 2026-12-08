@@ -3,15 +3,19 @@
 /* Switched on with the Debug button in the navigation bar, or the D key.
    Colours come from style.css. */
 
-/* The button is yellow. Off, it is a label like its neighbours in the
-   navigation bar, in yellow. On, it is a yellow pill with a black label, so
-   the state shows without hovering. style.css lays the bar out and draws the
-   pill. */
-#debug {
-  --tone: var(--debug-text);
-  --ghost-label: var(--debug-text);
-  --fill: var(--debug);
-  --fill-label: #000000;
+/* The button is a quiet label like its neighbours in the navigation bar, and
+   style.css lays the bar out. While the view is on it turns yellow and keeps
+   the fill a button has when pressed, tinted yellow, so the state shows
+   without hovering. Only the colours change: the label does not move. */
+#debug[aria-pressed='true'] {
+  --wash: var(--debug-tint);
+  background: var(--ghost-active);
+  color: var(--debug);
+}
+
+/* Pressing it to switch the view off lightens the fill, as an answer. */
+#debug[aria-pressed='true']:active {
+  background: var(--ghost-hover);
 }
 
 /* The marks on the face. A canvas of its own over the picture, so the marks
@@ -324,8 +328,8 @@
   }
 }
 
-/* The narrowest, down to 320px wide: the bar's type also drops a size, to the
-   14px labels and 12px pill of Apple's own bar. */
+/* The narrowest, down to 320px wide: the bar's type also drops a size, and
+   Stop gives up the room before it and a little inside it. */
 @media (max-width: 359px) {
   .wordmark {
     font-size: 17px;
@@ -336,9 +340,8 @@
     font-size: 14px;
   }
 
-  body[data-mode='camera'] .nav .text-button:is(#stop, [aria-pressed='true']) {
-    margin-inline: 2px;
-    padding: 3px 8px;
-    font-size: 12px;
+  body[data-mode='camera'] #stop {
+    margin-left: 0;
+    padding-inline: 8px;
   }
 }
