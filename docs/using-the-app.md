@@ -1,0 +1,83 @@
+# Using the app
+
+## Camera or file
+
+**Start camera** opens the camera. The picture is mirrored, like a selfie camera. The
+first time, it begins with a short [calibration](calibration.md).
+
+Without a camera, press **Use a photo or video**, or drop a file anywhere on the page.
+
+- The file is read on the device and is not sent anywhere.
+- Files are shown the right way round, not mirrored.
+- A video plays muted, on a loop.
+- Which formats open depends on the browser. JPEG, PNG, WebP, MP4 and WebM work almost
+  everywhere.
+- Closing the file lets go of it and returns to the opening screen.
+
+## Choosing a filter
+
+A strip along the bottom of the picture lists **Auto**, each filter, and **Off**.
+
+| Choice | What it does |
+| --- | --- |
+| **Auto** (the default) | The filter follows the expression. |
+| A filter | That filter stays on every face, whatever the expression. |
+| **Off** | No filter is shown. |
+
+Under each filter's name is a small level showing how strongly its expression is being
+read on the first face, so you can see the app reacting before a filter switches on. In
+Auto, the level of the filter that is on takes the colour of the status dot. The levels
+keep moving while a filter is chosen by hand.
+
+The choice lasts until the page is reloaded, and carries over between the camera and
+files. On a narrow picture the strip scrolls sideways.
+
+The strip is drawn over the picture, not on it, so it never appears in a saved photo or
+video.
+
+## Photos and video
+
+Under the picture there is a shutter button and a Photo / Video switch. Both capture
+what the picture shows, filters included. For the camera that is the mirrored picture.
+A file is captured as shown, not mirrored.
+
+| Mode | What you get |
+| --- | --- |
+| Photo | A PNG at the picture's full resolution. |
+| Video | Up to 15 seconds, no sound. MP4 where the browser can record it, otherwise WebM. |
+
+If the browser cannot record video at all, only the photo button is shown.
+
+## The gallery
+
+A capture is not saved straight away. It leaves the picture with a genie effect, the
+one macOS uses to pour a window into the Dock, and lands on a small stack of thumbnails
+in the bottom right corner of the window, newest on top. With reduced motion
+turned on in the system settings it fades in on the stack instead.
+
+- The stack stays where it is, with everything in it, when the camera is turned off and
+  on again. It is not shown while there are no captures.
+- Pressing the stack opens the gallery: every capture from this visit, newest first. A
+  video shows its length, and a tick marks the ones already saved or shared.
+- Pressing a capture shows it larger, where a video plays. From there you can **Save**
+  it (a download), **Share** it (the system share sheet, in browsers that can share
+  files) or **Delete** it, which asks first.
+- **Save all** downloads every capture not yet saved. A browser may ask before it lets
+  a page save several files.
+
+Captures are held in the tab's memory and nowhere else. Nothing is written to the device
+until you save it, and nothing is uploaded.
+
+Closing or reloading the tab loses the captures that were not saved. Browsers that can
+warn about that do so while any capture is unsaved. Phone browsers mostly cannot, so
+save before leaving.
+
+Files are named like `emotifilterfx-2026-12-07-153012.png`.
+
+## Keyboard
+
+- The filter strip works like any group of radio buttons: Tab to reach it, arrow keys
+  to change it.
+- In the gallery and the larger view, Tab moves between the captures and the actions,
+  Enter opens or presses, and Escape closes and returns to where you were.
+- `D` switches the [debug view](debug-view.md) on and off while a picture is showing.
