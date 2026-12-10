@@ -1,4 +1,5 @@
 import './calibration.css'
+import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
 import {
   BaselineSampler,
   baselineOutdated,
@@ -8,6 +9,7 @@ import {
 } from './calibration.ts'
 import type { Baseline } from './calibration.ts'
 import type { ExpressionScores } from './emotion.ts'
+import { setupScan } from './scan.ts'
 
 export interface Calibration {
   /** The resting face in use: null without one, and always null for a photo or video file. */
@@ -26,12 +28,22 @@ export interface Calibration {
   /** The measurements as the expression rules should see them. */
   adjust(scores: ExpressionScores): ExpressionScores
   /**
-   * Call once per drawn frame with the first face's raw measurements (null
-   * when no face is in view) and the number of faces in view. Returns true
-   * while calibration is using the status capsule and the hint line, which
-   * the caller should then leave alone.
+   * Call once per drawn frame. Returns true while calibration is using the
+   * status capsule and the hint line, which the caller should then leave alone.
    */
-  frame(scores: ExpressionScores | null, faceCount: number, dtSeconds: number): boolean
+  frame(frame: CalibrationFrame): boolean
+}
+
+export interface CalibrationFrame {
+  /** The first face's raw measurements, or null when no face is in view. */
+  scores: ExpressionScores | null
+  /** The first face's landmarks as fractions of the picture, or null without a face. */
+  landmarks: NormalizedLandmark[] | null
+  /** The number of faces in view. */
+  faceCount: number
+  /** True when the picture is drawn flipped left to right. */
+  mirrored: boolean
+  dtSeconds: number
 }
 
 /** What the step is doing: measuring, or why it is waiting. */
@@ -106,7 +118,10 @@ function html<K extends keyof HTMLElementTagNameMap>(
  *
  * `onActiveChange` is called whenever the step opens or closes.
  */
-export function setupCalibration(onActiveChange: (active: boolean) => void): Calibration {
+export function setupCalibration(
+  canvas: HTMLCanvasElement,
+  onActiveChange: (active: boolean) => void,
+): Calibration {
   const button = document.querySelector<HTMLButtonElement>('#calibrate')!
   const capsule = document.querySelector<HTMLElement>('.capsule')!
   const capsuleLabel = document.querySelector<HTMLElement>('#capsule-label')!
@@ -183,6 +198,7 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
   intro.append(panel)
 
   frame.append(card, intro)
+  const scan = setupScan(canvas)
   new ResizeObserver(() => {
     const compact = frame.clientHeight < COMPACT_BELOW_PX
     card.toggleAttribute('data-compact', compact)
@@ -284,6 +300,7 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
   function finish(rest: Baseline): void {
     stored = rest
     close()
+    scan.finish()
     say(
       'done',
       'Calibrated',
@@ -313,6 +330,51 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
   leave.addEventListener('click', leaveStep)
   decline.addEventListener('click', leaveStep)
 
+  /** Moves the step on by one frame; see `frame`. */
+  function advance(scores: ExpressionScores | null, faceCount: number, dtSeconds: number): boolean {
+    if (step) {
+      // The caller writes the hint when the picture first shows.
+      const guidance = step.intro ? INTRO_HINT : STEP_HINT
+      if (hint.textContent !== guidance) hint.textContent = guidance
+      // Nothing is measured until the introduction's button is pressed.
+      if (step.intro) return true
+
+      if (scores && faceCount === 1) {
+        step.awaySeconds = 0
+        if (step.showing !== 'measuring') {
+          step.sampler = new BaselineSampler()
+          show('measuring')
+        }
+        step.sampler.add(scores, dtSeconds)
+        ring.style.strokeDashoffset = String(1 - step.sampler.progress)
+        if (step.sampler.done) finish(step.sampler.baseline())
+        return true
+      }
+
+      // Nobody, or more than one person. Wait, say why, and start measuring
+      // from the beginning when one face is back: what was measured so far
+      // may not be the same face or the same expression.
+      step.awaySeconds += dtSeconds
+      if (step.showing !== 'measuring' || step.awaySeconds > MISSING_SECONDS) {
+        const waiting: Showing =
+          faceCount > 1
+            ? 'crowd'
+            : step.showing === 'lost' || step.sampler.progress > 0
+              ? 'lost'
+              : 'no-face'
+        if (waiting !== step.showing) show(waiting)
+      }
+      return true
+    }
+
+    if (noticeSeconds > 0) {
+      noticeSeconds -= dtSeconds
+      if (noticeSeconds > 0) return true
+      release()
+    }
+    return false
+  }
+
   showAction()
 
   return {
@@ -328,6 +390,7 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
       live = value
       close()
       release()
+      scan.clear()
       if (live && !stored && !skipped) {
         open(true)
         // The button that turned the camera on is gone; this is the next one.
@@ -340,50 +403,16 @@ export function setupCalibration(onActiveChange: (active: boolean) => void): Cal
       return live && stored ? fromRest(scores, stored) : scores
     },
 
-    frame(scores, faceCount, dtSeconds) {
+    frame({ scores, landmarks, faceCount, mirrored, dtSeconds }) {
       if (!live) return false
-
-      if (step) {
-        // The caller writes the hint when the picture first shows.
-        const guidance = step.intro ? INTRO_HINT : STEP_HINT
-        if (hint.textContent !== guidance) hint.textContent = guidance
-        // Nothing is measured until the introduction's button is pressed.
-        if (step.intro) return true
-
-        if (scores && faceCount === 1) {
-          step.awaySeconds = 0
-          if (step.showing !== 'measuring') {
-            step.sampler = new BaselineSampler()
-            show('measuring')
-          }
-          step.sampler.add(scores, dtSeconds)
-          ring.style.strokeDashoffset = String(1 - step.sampler.progress)
-          if (step.sampler.done) finish(step.sampler.baseline())
-          return true
-        }
-
-        // Nobody, or more than one person. Wait, say why, and start measuring
-        // from the beginning when one face is back: what was measured so far
-        // may not be the same face or the same expression.
-        step.awaySeconds += dtSeconds
-        if (step.showing !== 'measuring' || step.awaySeconds > MISSING_SECONDS) {
-          const waiting: Showing =
-            faceCount > 1
-              ? 'crowd'
-              : step.showing === 'lost' || step.sampler.progress > 0
-                ? 'lost'
-                : 'no-face'
-          if (waiting !== step.showing) show(waiting)
-        }
-        return true
-      }
-
-      if (noticeSeconds > 0) {
-        noticeSeconds -= dtSeconds
-        if (noticeSeconds > 0) return true
-        release()
-      }
-      return false
+      const busy = advance(scores, faceCount, dtSeconds)
+      // The scan runs while the card's ring fills, on the face being measured.
+      const progress =
+        step && !step.intro && step.showing === 'measuring' && scores && faceCount === 1
+          ? step.sampler.progress
+          : null
+      scan.frame(landmarks, mirrored, progress, dtSeconds)
+      return busy
     },
   }
 }
