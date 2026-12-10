@@ -300,6 +300,7 @@ export function setupCalibration(
   function finish(rest: Baseline): void {
     stored = rest
     close()
+    scan.finish()
     say(
       'done',
       'Calibrated',
