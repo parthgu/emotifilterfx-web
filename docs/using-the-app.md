@@ -35,6 +35,29 @@ files. On a narrow picture the strip scrolls sideways.
 The strip is drawn over the picture, not on it, so it never appears in a saved photo or
 video.
 
+## The creatures
+
+While an expression is held, the opening screen's creature for it peeks out from behind
+the picture now and then: the yellow sun for happy, the blue droplet for sad, the orange
+hexagon for surprised, the red triangle for angry, the purple nub for wink and the pink
+cloud for a kiss.
+
+- It first comes out half a second to a second after the expression is read.
+- Then it comes and goes at random. Each time it stays out for between 1.4 and 3.2
+  seconds, and it hides for anywhere from half a second to seven seconds before the
+  next. Some peeks are shy: it comes out less far, and slowly.
+- Where it peeks from is random too: up over the top edge (left, middle or right) or out
+  from the left or right side, on a different edge each time when it can. None come from
+  the bottom.
+- When the expression ends it goes back, after a quarter of a second in case it was a
+  flicker. A new expression sends it back and brings out its own creature.
+
+A place on the top edge is only used where there is room above the picture clear of the
+top bar's buttons, so on a phone they peek from the sides. Where there is no room beside
+the picture either, a creature peeks in over the picture from its edge, a little smaller.
+It is never part of a saved photo or video. With reduced motion it fades in and out
+instead of sliding.
+
 ## Photos and video
 
 Under the picture there is a shutter button and a Photo / Video switch. Both capture

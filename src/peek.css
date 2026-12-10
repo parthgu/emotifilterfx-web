@@ -1,0 +1,124 @@
+/* ---------- The blob that peeks out from behind the picture ---------- */
+
+/* peek.ts places one window against the picture's edge for each mood. The
+   blob waits in it beyond the edge, clipped away as if behind the picture,
+   and slides out leaning away from the edge when its expression is read. */
+
+.peek {
+  --blob-shadow: 0 6px 8px rgba(0, 0, 0, 0.14);
+  /* Decoration only: clicks go to whatever is underneath. */
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.peek-pane {
+  position: absolute;
+  overflow: hidden;
+  overflow: clip;
+  /* Over the picture when it peeks in from inside its edge, as on a phone. */
+  z-index: 2;
+}
+
+.peek-blob {
+  /* Behind the picture's edge, out of the window. */
+  --x: var(--hidden-x);
+  --hidden-y: 0%;
+  --out-y: 0%;
+  --turn: 0deg;
+  position: absolute;
+  top: 50%;
+  width: var(--size);
+  height: var(--size);
+  margin-top: calc(var(--size) / -2);
+  --y: var(--hidden-y);
+  transform: translate(var(--x), var(--y)) rotate(var(--turn));
+  /* Going back: quick, with no bounce. */
+  transition: transform 280ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.peek-blob svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(var(--blob-shadow));
+}
+
+/* Comes out of the window's left side, leaning right. */
+.peek-pane[data-from='left'] .peek-blob {
+  --hidden-x: -100%;
+  --out-x: -20%;
+  --lean: 12deg;
+  left: 0;
+}
+
+/* Comes out of the window's right side, leaning left. */
+.peek-pane[data-from='right'] .peek-blob {
+  --hidden-x: 100%;
+  --out-x: 20%;
+  --lean: -12deg;
+  right: 0;
+}
+
+/* Comes up out of the window's bottom, over the picture's top edge, with
+   the lean peek.ts gives it. */
+.peek-pane[data-from='bottom'] .peek-blob {
+  --hidden-x: 0%;
+  --out-x: 0%;
+  --hidden-y: 100%;
+  --out-y: 34%;
+  top: auto;
+  bottom: 0;
+  left: 50%;
+  margin: 0 0 0 calc(var(--size) / -2);
+}
+
+/* Coming out: a little past where it stops, then back, like a spring. */
+.peek-pane[data-out] .peek-blob {
+  --x: var(--out-x);
+  --y: var(--out-y);
+  --turn: var(--lean);
+  transition: transform 560ms cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+/* A shy peek: not as far out, and slower, with no spring. */
+.peek-pane[data-from='left'][data-shy] .peek-blob {
+  --out-x: -38%;
+}
+
+.peek-pane[data-from='right'][data-shy] .peek-blob {
+  --out-x: 38%;
+}
+
+.peek-pane[data-from='bottom'][data-shy] .peek-blob {
+  --out-y: 48%;
+}
+
+.peek-pane[data-out][data-shy] .peek-blob {
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .peek {
+    --blob-shadow: 0 6px 8px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* No sliding: the blob fades in where it would stop, upright. */
+@media (prefers-reduced-motion: reduce) {
+  .peek-blob,
+  .peek-pane[data-out] .peek-blob,
+  .peek-pane[data-out][data-shy] .peek-blob {
+    --x: var(--out-x);
+    --y: var(--out-y);
+    --turn: 0deg;
+    opacity: 0;
+    transition: opacity 200ms linear;
+  }
+
+  .peek-pane[data-out] .peek-blob,
+  .peek-pane[data-out][data-shy] .peek-blob {
+    opacity: 1;
+  }
+}

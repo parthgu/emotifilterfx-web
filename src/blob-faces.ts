@@ -127,6 +127,21 @@ export function drawLogo(place: HTMLElement): void {
   fitFace(svg)
 }
 
+/**
+ * Draws the blob for one mood, the same creature as on the opening screen,
+ * or returns null for a name that is not one of the six. Call `fitBlob` on it
+ * once it is in the page and showing.
+ */
+export function drawMood(name: string): SVGSVGElement | null {
+  const mood = MOODS.find((m) => m.name === name)
+  return mood ? draw(mood) : null
+}
+
+/** Sizes a drawing from `drawMood` to its box; see fitFace(). */
+export function fitBlob(svg: SVGSVGElement): void {
+  fitFace(svg)
+}
+
 export interface Blobs {
   /** One drawing for each of the six places. */
   readonly faces: SVGSVGElement[]

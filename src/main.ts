@@ -10,6 +10,7 @@ import { faceGeometry } from './geometry.ts'
 import { setupHeroBlobs } from './hero-blobs.ts'
 import { MediaFileError, onFileChosen, openMedia } from './media.ts'
 import type { FrameSource } from './media.ts'
+import { setupPeek } from './peek.ts'
 import { setupPicker } from './picker.ts'
 import type { Choice } from './picker.ts'
 import { cameraLayout, cameraRatio, facesInView, shapeCamera, viewOf } from './portrait.ts'
@@ -53,6 +54,8 @@ const picker = setupPicker(canvas, params.get('force'))
 const debug = setupDebug(canvas, params.get('debug'))
 drawLogo(document.querySelector<HTMLElement>('#logo')!)
 setupHeroBlobs()
+// The blob of whichever expression is read peeks out from behind the picture.
+const peek = setupPeek(document.querySelector<HTMLElement>('.frame')!)
 
 // Start downloading the tracker straight away so it is usually ready by the
 // time the visitor has pressed Start and allowed the camera.
@@ -224,6 +227,7 @@ async function show(next: FrameSource): Promise<void> {
 
 function stop(): void {
   capture.stop()
+  peek.clear()
   calibration.setLive(false)
   debug.setShowing(false)
   running = false
@@ -338,6 +342,7 @@ function runLoop(tracker: Tracker, from: FrameSource): void {
     // Calibration borrows the capsule and the hint while it measures and
     // reports; clearing `shownReadout` has them rewritten when it is done.
     const readout = faces.length > 0 && !calibrating ? emotions[0].emotion : 'none'
+    peek.show(readout)
     const measured = {
       scores: firstScores,
       landmarks: firstScores ? faces[0] : null,
