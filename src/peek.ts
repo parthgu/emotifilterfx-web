@@ -39,16 +39,12 @@ const MOODS = new Set(['happy', 'sad', 'surprised', 'angry', 'wink', 'kiss'])
 // with it.
 const FIRST_DELAY_MS = [450, 900]
 
-// While the expression is held the blob comes and goes, and each time it is
-// a different kind of peek, kept out for a different length of time and
-// followed by a different wait, all picked at random by weight, so that it
-// never settles into a rhythm. The waits are all longer than the blob takes
-// to go back.
-const PEEKS = [
-  { weight: 2, stay: [350, 700], glance: true }, // a quick look
-  { weight: 4, stay: [1000, 2600], glance: false },
-  { weight: 2, stay: [2800, 5000], glance: false }, // a long look
-]
+// While the expression is held the blob comes and goes. Each time it stays
+// out for a random time in this range: long enough to be seen properly, never
+// so long that it settles in. The wait before the next peek is short, medium
+// or long, picked at random by weight, so it never settles into a rhythm. The
+// waits are all longer than the blob takes to go back.
+const STAY_MS = [1400, 3200]
 const WAITS = [
   { weight: 2, wait: [450, 1000] },
   { weight: 4, wait: [1200, 3000] },
@@ -56,10 +52,6 @@ const WAITS = [
 ]
 // Some peeks are shy: the blob comes out less far, and more slowly.
 const SHY_CHANCE = 0.3
-// After a quick look the blob sometimes comes straight back out in the same
-// place, for a second look.
-const DOUBLE_TAKE_CHANCE = 0.4
-const DOUBLE_TAKE_WAIT_MS = [350, 550]
 
 // An expression has to be gone this long before its blob goes back, so a
 // flicker between frames does not send it back and forth.
@@ -124,9 +116,8 @@ interface Blob {
  * read and held, the blob of that mood peeks out from behind the picture,
  * stays a while, goes back, and peeks out again somewhere else, for as long
  * as the expression lasts. How long it stays, how long it hides, how far it
- * comes out and where are all left to chance, with now and then a quick look
- * or a second look in the same place, so it seems to have a mind of its own. When it ends the blob goes back behind the
- * picture.
+ * comes out and where are all left to chance, so it seems to have a mind of
+ * its own. When the expression ends the blob goes back behind the picture.
  *
  * It peeks up from behind the top edge or out from behind a side, sliding
  * through a window clipped at the picture's edge so that it reads as coming
@@ -261,13 +252,9 @@ export function setupPeek(frame: HTMLElement): Peek {
     return choices.length > 0 ? choices[Math.floor(Math.random() * choices.length)] : null
   }
 
-  /**
-   * Brings a blob out at a random place, or at `again` for a second look.
-   * Returns false when there is nowhere to put it.
-   */
-  function goOut(blob: Blob, shy: boolean, again: Spot | null = null): boolean {
-    const there = again && placing(again)
-    const picked: [Spot, Placing] | null = again && there ? [again, there] : pickSpot()
+  /** Brings a blob out at a random place. Returns false when there is nowhere to put it. */
+  function goOut(blob: Blob, shy: boolean): boolean {
+    const picked = pickSpot()
     if (!picked) return false
     const [spot, where] = picked
     lastSpot = spot
@@ -295,23 +282,18 @@ export function setupPeek(frame: HTMLElement): Peek {
   }
 
   /** Peeks out, goes back after a while, and waits to peek again, until stopped. */
-  function peekOut(mood: string, again: Spot | null = null): void {
+  function peekOut(mood: string): void {
     const blob = blobFor(mood)
     if (!blob || active !== mood) return
-    const peek = pick(PEEKS)
-    if (!goOut(blob, Math.random() < SHY_CHANCE, again)) {
+    if (!goOut(blob, Math.random() < SHY_CHANCE)) {
       // Nowhere to go just now, as while the window is being resized.
       cycle = setTimeout(() => peekOut(mood), between(WAITS[0].wait))
       return
     }
-    const spot = blob.spot
     cycle = setTimeout(() => {
       goBack(blob)
-      const doubleTake = peek.glance && !again && Math.random() < DOUBLE_TAKE_CHANCE
-      cycle = doubleTake
-        ? setTimeout(() => peekOut(mood, spot), between(DOUBLE_TAKE_WAIT_MS))
-        : setTimeout(() => peekOut(mood), between(pick(WAITS).wait))
-    }, between(peek.stay))
+      cycle = setTimeout(() => peekOut(mood), between(pick(WAITS).wait))
+    }, between(STAY_MS))
   }
 
   function stop(): void {
