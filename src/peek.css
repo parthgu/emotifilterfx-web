@@ -82,6 +82,23 @@
   transition: transform 560ms cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
+/* A shy peek: not as far out, and slower, with no spring. */
+.peek-pane[data-from='left'][data-shy] .peek-blob {
+  --out-x: -38%;
+}
+
+.peek-pane[data-from='right'][data-shy] .peek-blob {
+  --out-x: 38%;
+}
+
+.peek-pane[data-from='bottom'][data-shy] .peek-blob {
+  --out-y: 48%;
+}
+
+.peek-pane[data-out][data-shy] .peek-blob {
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-color-scheme: dark) {
   .peek {
     --blob-shadow: 0 6px 8px rgba(0, 0, 0, 0.5);
@@ -91,7 +108,8 @@
 /* No sliding: the blob fades in where it would stop, upright. */
 @media (prefers-reduced-motion: reduce) {
   .peek-blob,
-  .peek-pane[data-out] .peek-blob {
+  .peek-pane[data-out] .peek-blob,
+  .peek-pane[data-out][data-shy] .peek-blob {
     --x: var(--out-x);
     --y: var(--out-y);
     --turn: 0deg;
@@ -99,7 +117,8 @@
     transition: opacity 200ms linear;
   }
 
-  .peek-pane[data-out] .peek-blob {
+  .peek-pane[data-out] .peek-blob,
+  .peek-pane[data-out][data-shy] .peek-blob {
     opacity: 1;
   }
 }

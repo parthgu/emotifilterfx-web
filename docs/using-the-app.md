@@ -42,11 +42,15 @@ the picture now and then: the yellow sun for happy, the blue droplet for sad, th
 hexagon for surprised, the red triangle for angry, the purple nub for wink and the pink
 cloud for a kiss.
 
-- It first comes out about half a second after the expression is read.
-- It stays out for one and a half to two and a half seconds, goes back, and after a
-  moment peeks out again somewhere else, picked at random: up over the top edge (left,
-  middle or right) or out from the left or right side. It moves to a different edge each
-  time when it can. None come from the bottom.
+- It first comes out half a second to a second after the expression is read.
+- Then it comes and goes at random. Each time it might take a quick look, a normal one
+  or a long one (from about a third of a second to five seconds), and it hides for
+  anywhere from half a second to seven seconds before the next. Some peeks are shy: it
+  comes out less far, and slowly. After a quick look it sometimes pops straight back out
+  in the same place for a second look.
+- Where it peeks from is random too: up over the top edge (left, middle or right) or out
+  from the left or right side, on a different edge each time when it can. None come from
+  the bottom.
 - When the expression ends it goes back, after a quarter of a second in case it was a
   flicker. A new expression sends it back and brings out its own creature.
 

@@ -34,15 +34,33 @@ const SPOTS: Spot[] = [
 
 const MOODS = new Set(['happy', 'sad', 'surprised', 'angry', 'wink', 'kiss'])
 
-// Timing, in milliseconds. An expression has to be held this long before its
-// blob first comes out, so it answers the face rather than flinching with it.
-const FIRST_DELAY_MS = 450
-// While the expression is held: how long the blob stays out each time, and
-// how long it stays hidden before peeking out somewhere else. Each is picked
-// at random in its range, so it does not tick like a clock. The gap is longer
-// than the blob takes to go back.
-const STAY_MS = [1400, 2400]
-const GAP_MS = [600, 1400]
+// Timing, in milliseconds. An expression has to be held for a moment before
+// its blob first comes out, so it answers the face rather than flinching
+// with it.
+const FIRST_DELAY_MS = [450, 900]
+
+// While the expression is held the blob comes and goes, and each time it is
+// a different kind of peek, kept out for a different length of time and
+// followed by a different wait, all picked at random by weight, so that it
+// never settles into a rhythm. The waits are all longer than the blob takes
+// to go back.
+const PEEKS = [
+  { weight: 2, stay: [350, 700], glance: true }, // a quick look
+  { weight: 4, stay: [1000, 2600], glance: false },
+  { weight: 2, stay: [2800, 5000], glance: false }, // a long look
+]
+const WAITS = [
+  { weight: 2, wait: [450, 1000] },
+  { weight: 4, wait: [1200, 3000] },
+  { weight: 2, wait: [3500, 7000] },
+]
+// Some peeks are shy: the blob comes out less far, and more slowly.
+const SHY_CHANCE = 0.3
+// After a quick look the blob sometimes comes straight back out in the same
+// place, for a second look.
+const DOUBLE_TAKE_CHANCE = 0.4
+const DOUBLE_TAKE_WAIT_MS = [350, 550]
+
 // An expression has to be gone this long before its blob goes back, so a
 // flicker between frames does not send it back and forth.
 const LINGER_MS = 250
@@ -70,6 +88,16 @@ const MARGIN = 10
 
 const between = ([low, high]: number[]) => low + Math.random() * (high - low)
 
+/** One of `options`, picked at random in proportion to its weight. */
+function pick<T extends { weight: number }>(options: T[]): T {
+  let left = Math.random() * options.reduce((sum, option) => sum + option.weight, 0)
+  for (const option of options) {
+    left -= option.weight
+    if (left < 0) return option
+  }
+  return options[options.length - 1]
+}
+
 /** Where a blob's window goes, and which side of it the blob comes out of. */
 interface Placing {
   left: number
@@ -94,8 +122,10 @@ interface Blob {
 /**
  * The opening screen's creatures, on the camera page. When an expression is
  * read and held, the blob of that mood peeks out from behind the picture,
- * stays a moment, goes back, and peeks out again somewhere else, for as long
- * as the expression lasts. When it ends the blob goes back behind the
+ * stays a while, goes back, and peeks out again somewhere else, for as long
+ * as the expression lasts. How long it stays, how long it hides, how far it
+ * comes out and where are all left to chance, with now and then a quick look
+ * or a second look in the same place, so it seems to have a mind of its own. When it ends the blob goes back behind the
  * picture.
  *
  * It peeks up from behind the top edge or out from behind a side, sliding
@@ -231,13 +261,19 @@ export function setupPeek(frame: HTMLElement): Peek {
     return choices.length > 0 ? choices[Math.floor(Math.random() * choices.length)] : null
   }
 
-  function goOut(blob: Blob): void {
-    const picked = pickSpot()
-    if (!picked) return
+  /**
+   * Brings a blob out at a random place, or at `again` for a second look.
+   * Returns false when there is nowhere to put it.
+   */
+  function goOut(blob: Blob, shy: boolean, again: Spot | null = null): boolean {
+    const there = again && placing(again)
+    const picked: [Spot, Placing] | null = again && there ? [again, there] : pickSpot()
+    if (!picked) return false
     const [spot, where] = picked
     lastSpot = spot
     blob.spot = spot
     apply(blob, where)
+    blob.pane.toggleAttribute('data-shy', shy)
     blob.out = true
     blob.pane.hidden = false
     if (!blob.fitted) {
@@ -248,6 +284,7 @@ export function setupPeek(frame: HTMLElement): Peek {
     // before the change to out, or there is nothing to move from.
     void blob.pane.offsetWidth
     blob.pane.dataset.out = ''
+    return true
   }
 
   function goBack(blob: Blob): void {
@@ -257,15 +294,24 @@ export function setupPeek(frame: HTMLElement): Peek {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) blob.pane.hidden = true
   }
 
-  /** Out for a moment, back for a moment, and out again elsewhere, until stopped. */
-  function peekOut(mood: string): void {
+  /** Peeks out, goes back after a while, and waits to peek again, until stopped. */
+  function peekOut(mood: string, again: Spot | null = null): void {
     const blob = blobFor(mood)
     if (!blob || active !== mood) return
-    goOut(blob)
+    const peek = pick(PEEKS)
+    if (!goOut(blob, Math.random() < SHY_CHANCE, again)) {
+      // Nowhere to go just now, as while the window is being resized.
+      cycle = setTimeout(() => peekOut(mood), between(WAITS[0].wait))
+      return
+    }
+    const spot = blob.spot
     cycle = setTimeout(() => {
       goBack(blob)
-      cycle = setTimeout(() => peekOut(mood), between(GAP_MS))
-    }, between(STAY_MS))
+      const doubleTake = peek.glance && !again && Math.random() < DOUBLE_TAKE_CHANCE
+      cycle = doubleTake
+        ? setTimeout(() => peekOut(mood, spot), between(DOUBLE_TAKE_WAIT_MS))
+        : setTimeout(() => peekOut(mood), between(pick(WAITS).wait))
+    }, between(peek.stay))
   }
 
   function stop(): void {
@@ -278,7 +324,7 @@ export function setupPeek(frame: HTMLElement): Peek {
   function start(mood: string): void {
     stop()
     active = mood
-    cycle = setTimeout(() => peekOut(mood), FIRST_DELAY_MS)
+    cycle = setTimeout(() => peekOut(mood), between(FIRST_DELAY_MS))
   }
 
   /** Keeps a blob that is out against the picture when the picture moves. */
