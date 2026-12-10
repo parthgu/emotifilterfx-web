@@ -4,6 +4,7 @@ import { fromRest } from './calibration.ts'
 import type { Baseline } from './calibration.ts'
 import { EXPRESSIONS, RULES } from './emotion.ts'
 import type { EmotionTracker, Expression, ExpressionScores } from './emotion.ts'
+import { FOREHEAD, IRISES, meshContours, POINTS, SIDE_A, SIDE_B } from './face-mesh.ts'
 import { readStored } from './storage.ts'
 
 /** What the debug view is told about each frame the render loop draws. */
@@ -62,20 +63,6 @@ const MEASURES: [measure: Measure, name: string, times: number][] = [
   ['mouthWidth', 'mouth width', 1],
   ['lipFullness', 'lip fullness', 1],
 ]
-
-// Indices into the face mesh: the middle of each iris followed by four points
-// on its edge, the two sides of the face, and the top of the forehead.
-const IRISES = [
-  [468, 469, 470, 471, 472],
-  [473, 474, 475, 476, 477],
-]
-// The lines of the face mesh's outlines; see `build`.
-let contours: readonly { start: number; end: number }[] = []
-
-const SIDE_A = 234
-const SIDE_B = 454
-const FOREHEAD = 10
-const POINTS = 478
 
 const STORAGE_KEY = 'facey.debug'
 const COLLAPSED_KEY = 'facey.debug.collapsed'
@@ -231,12 +218,8 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
   let built: ReturnType<typeof build> | null = null
 
   function build() {
-    // The outlines come from MediaPipe, which is only loaded the first time
-    // the view is built, so the page's own bundle does not carry it. Until
-    // then the points are drawn without them.
-    void import('@mediapipe/tasks-vision').then((vision) => {
-      contours = vision.FaceLandmarker.FACE_LANDMARKS_CONTOURS
-    })
+    // Starts loading the outlines; the points are drawn without them until then.
+    meshContours()
 
     const overlay = el('canvas', 'debug-overlay')
     overlay.setAttribute('aria-hidden', 'true')
@@ -581,7 +564,7 @@ export function setupDebug(canvas: HTMLCanvasElement, initial: string | null): D
     ctx.fill()
 
     ctx.beginPath()
-    for (const { start, end } of contours) {
+    for (const { start, end } of meshContours()) {
       if (start >= count || end >= count) continue
       ctx.moveTo(xs[start], ys[start])
       ctx.lineTo(xs[end], ys[end])

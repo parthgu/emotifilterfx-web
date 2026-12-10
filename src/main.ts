@@ -37,7 +37,7 @@ const capture = setupCapture(canvas)
 // While the calibration step is up there are no filters to capture, so a
 // recording ends and the shutter waits. Expressions are read from scratch on
 // both sides of it: nothing carries over from before the resting face changed.
-const calibration = setupCalibration((active) => {
+const calibration = setupCalibration(canvas, (active) => {
   if (active) capture.stop()
   captureControls.inert = active
   emotions = Array.from({ length: MAX_FACES }, () => new EmotionTracker())
@@ -336,7 +336,14 @@ function runLoop(tracker: Tracker, from: FrameSource): void {
     // Calibration borrows the capsule and the hint while it measures and
     // reports; clearing `shownReadout` has them rewritten when it is done.
     const readout = faces.length > 0 && !calibrating ? emotions[0].emotion : 'none'
-    if (calibration.frame(firstScores, faces.length, dt)) {
+    const measured = {
+      scores: firstScores,
+      landmarks: firstScores ? faces[0] : null,
+      faceCount: faces.length,
+      mirrored: from.mirrored,
+      dtSeconds: dt,
+    }
+    if (calibration.frame(measured)) {
       shownReadout = null
       document.body.dataset.emotion = readout
     } else {

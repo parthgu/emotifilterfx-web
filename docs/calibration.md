@@ -6,7 +6,8 @@ can read as sad. So the camera starts by measuring your resting face, and judges
 expressions against it.
 
 The code is in `src/calibration.ts` (measuring, applying and storing) and
-`src/calibration-ui.ts` (the step on screen).
+`src/calibration-ui.ts` (the step on screen), with the scan over the face in
+`src/scan.ts`.
 
 ## What happens
 
@@ -15,7 +16,11 @@ The code is in `src/calibration.ts` (measuring, applying and storing) and
    **Start calibration**.
 2. A card at the top of the picture asks you to relax your face and look at the camera.
    After half a second to settle, every measurement is averaged for two seconds while a
-   ring on the card fills.
+   ring on the card fills. Meanwhile the face is scanned: the debug view's dots appear on
+   it, framed by corner marks, and a line sweeps up and down across it, lighting the dots
+   it passes. The dots grow brighter as measuring goes on, then flash and fade when it is
+   done. Like the debug marks, the scan is on its own layer and never appears in a photo
+   or video. With reduced motion there is no sweeping line.
 3. The label over the picture says **Calibrated** and the filters start.
 
 Until the step is done no expression is read and no filter is drawn, a filter chosen by

@@ -112,6 +112,16 @@
   outline-offset: 2px;
 }
 
+/* The scan over the face while it is measured; see scan.ts. A canvas of its
+   own over the picture, like the debug marks, so it is never captured. */
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* ---------- The introduction ---------- */
 
 /* Shown before the card the first time the camera opens. It dims the picture
