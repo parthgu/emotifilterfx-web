@@ -16,19 +16,27 @@ export interface Scan {
 
 // Seconds for the mesh to fade in and out as measuring starts and stops.
 const FADE_SECONDS = 0.25
-// Seconds for the line to cross the face once; it goes down and comes back up.
+// Seconds for the wave to cross the face once; it goes down and comes back up.
 const PASS_SECONDS = 1.1
 // Seconds the finished mesh takes to flash and fade.
 const FINISH_SECONDS = 0.7
 
+// How far the wave's lit front reaches ahead of it, and how long the trail it
+// leaves behind is, as fractions of the face's height.
+const FRONT = 0.05
+const TRAIL = 0.22
+
+// The scan's green, and the paler green of a dot the wave is on.
+const GREEN = '#30d158'
+const LIT = '#c9ffd6'
+
 const smoothstep = (t: number) => t * t * (3 - 2 * t)
 
 /**
- * The look of calibration: the debug view's dots on the face, and a line that
- * sweeps up and down across it while the resting face is measured. Dots light
- * up as the line passes and the mesh grows brighter as measuring goes on, so
- * the face reads as being scanned. When measuring is done the mesh flashes and
- * fades away.
+ * The look of calibration: the debug view's dots on the face, in green, lit
+ * by a wave that runs down the face and back up while the resting face is
+ * measured. The dots grow brighter as measuring goes on, so the face reads as
+ * being scanned, and when it is done they all light up and fade away.
  *
  * Like the debug marks it has a canvas of its own laid over the picture, so it
  * never appears in a photo or video.
@@ -52,16 +60,17 @@ export function setupScan(canvas: HTMLCanvasElement): Scan {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const xs = new Float32Array(POINTS)
   const ys = new Float32Array(POINTS)
+  /** How lit each dot is by the wave, 0 to 1. */
+  const glows = new Float32Array(POINTS)
 
   /** How much of the scan is showing, 0 to 1. */
   let shown = 0
-  /** Seconds the line has been moving. */
+  /** Seconds the wave has been moving. */
   let sweep = 0
   /** How far measuring had got, for the mesh's brightness as it fades out. */
   let lastProgress = 0
   /** Seconds left of the finishing flash; 0 when there is none. */
   let finishing = 0
-  let accent = '#0a84ff'
   let drawn = false
 
   function wipe(): void {
@@ -75,38 +84,42 @@ export function setupScan(canvas: HTMLCanvasElement): Scan {
     if (count <= SIDE_B) return
     let top = Infinity
     let bottom = -Infinity
-    let left = Infinity
-    let right = -Infinity
     for (let i = 0; i < count; i++) {
-      const x = (mirrored ? 1 - face[i].x : face[i].x) * width
-      const y = face[i].y * height
-      xs[i] = x
-      ys[i] = y
-      if (y < top) top = y
-      if (y > bottom) bottom = y
-      if (x < left) left = x
-      if (x > right) right = x
+      xs[i] = (mirrored ? 1 - face[i].x : face[i].x) * width
+      ys[i] = face[i].y * height
+      if (ys[i] < top) top = ys[i]
+      if (ys[i] > bottom) bottom = ys[i]
     }
+    const tall = Math.max(1, bottom - top)
 
-    // Sizes follow the face, within limits, as in the debug view.
+    // Sizes follow the face, within limits: a little larger than the debug
+    // view's dots, so the scan is easy to see.
     const faceWidth = Math.hypot(xs[SIDE_B] - xs[SIDE_A], ys[SIDE_B] - ys[SIDE_A])
-    const dot = Math.min(2.2 * unit, Math.max(0.8 * unit, faceWidth / 130))
-    const line = Math.min(1.6 * unit, Math.max(unit, faceWidth / 220))
+    const dot = Math.min(3 * unit, Math.max(1.2 * unit, faceWidth / 100))
+    const line = Math.min(1.4 * unit, Math.max(0.8 * unit, faceWidth / 260))
     const edge = 0.5 * unit
-    const pad = (bottom - top) * 0.08
 
-    // The finish lights every dot and fades the lot; before it the line
-    // lights the dots it passes.
+    // While measuring, the wave lights the dots it is on and leaves a fading
+    // trail behind it. At the finish every dot lights up and the lot fades.
     const done = finishing > 0 ? 1 - finishing / FINISH_SECONDS : -1
-    const moving = done < 0 && !reduceMotion.matches
-    let lineY = 0
-    if (moving) {
+    if (done >= 0) {
+      glows.fill(reduceMotion.matches ? 0 : 1 - done, 0, count)
+    } else if (reduceMotion.matches) {
+      glows.fill(0, 0, count)
+    } else {
       const phase = (sweep / PASS_SECONDS) % 2
-      const along = smoothstep(phase < 1 ? phase : 2 - phase)
-      lineY = top - pad + (bottom - top + 2 * pad) * along
+      const down = phase < 1
+      // From a little above the face to a little below it, so the wave
+      // enters and leaves rather than starting on the forehead.
+      const front = -FRONT + (1 + 2 * FRONT) * smoothstep(down ? phase : 2 - phase)
+      for (let i = 0; i < count; i++) {
+        const along = (ys[i] - top) / tall
+        const ahead = down ? along - front : front - along
+        glows[i] = ahead > 0 ? Math.exp(-((ahead / FRONT) ** 2)) : Math.exp(ahead / TRAIL)
+      }
     }
-    const band = (bottom - top) * 0.09
-    const base = done >= 0 ? 1 - done : shown * (0.35 + 0.4 * lastProgress)
+    const base = done >= 0 ? 1 - done : shown * (0.5 + 0.35 * lastProgress)
+    const lit = done >= 0 ? 1 - done : shown
 
     ctx.clearRect(0, 0, width, height)
     drawn = true
@@ -120,77 +133,39 @@ export function setupScan(canvas: HTMLCanvasElement): Scan {
     }
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    ctx.globalAlpha = base * 0.55
-    ctx.lineWidth = line + 2 * edge
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)'
-    ctx.stroke()
+    ctx.globalAlpha = base * 0.4
     ctx.lineWidth = line
-    ctx.strokeStyle = '#ffffff'
+    ctx.strokeStyle = GREEN
     ctx.stroke()
 
-    // The dots, dark then light to show on any picture. One near the line is
-    // brighter and larger; at the finish they all swell a little as they fade.
-    const swell =
-      done >= 0 && !reduceMotion.matches ? 1 + 0.6 * Math.sin(Math.PI * Math.min(1, done * 2)) : 1
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
-    ctx.globalAlpha = Math.min(1, base * 1.4)
+    // A dark edge under every dot, so they show on any picture.
+    ctx.globalAlpha = base * 0.5
+    ctx.fillStyle = '#000000'
     ctx.beginPath()
     for (let i = 0; i < count; i++) {
-      const size = dot * swell + 2 * edge
+      const size = dot * (1 + glows[i] * 0.6) + 2 * edge
       ctx.rect(xs[i] - size / 2, ys[i] - size / 2, size, size)
     }
     ctx.fill()
-    ctx.fillStyle = '#ffffff'
+
+    // A soft halo round the dots the wave is on.
+    ctx.fillStyle = GREEN
     for (let i = 0; i < count; i++) {
-      const glow = moving ? Math.exp(-(((ys[i] - lineY) / band) ** 2)) : 0
-      ctx.globalAlpha = Math.min(1, base + shown * glow * 0.85)
-      const size = dot * swell * (1 + glow * 0.7)
+      if (glows[i] < 0.2) continue
+      ctx.globalAlpha = lit * glows[i] * 0.22
+      ctx.beginPath()
+      ctx.arc(xs[i], ys[i], dot * 2.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // The dots: green, growing and turning pale as the wave lights them.
+    for (let i = 0; i < count; i++) {
+      const glow = glows[i]
+      const size = dot * (1 + glow * 0.6)
+      ctx.globalAlpha = Math.min(1, base + lit * glow)
+      ctx.fillStyle = glow > 0.55 ? LIT : GREEN
       ctx.fillRect(xs[i] - size / 2, ys[i] - size / 2, size, size)
     }
-
-    // The line: a soft band in the accent colour across the face, with a
-    // bright thread down its middle, both fading towards the sides.
-    if (moving) {
-      const x0 = left - pad
-      const x1 = right + pad
-      const glowBand = ctx.createLinearGradient(0, lineY - band, 0, lineY + band)
-      glowBand.addColorStop(0, 'rgba(0, 0, 0, 0)')
-      glowBand.addColorStop(0.5, accent)
-      glowBand.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.globalAlpha = shown * 0.28
-      ctx.fillStyle = glowBand
-      ctx.fillRect(x0, lineY - band, x1 - x0, 2 * band)
-      const thread = ctx.createLinearGradient(x0, 0, x1, 0)
-      thread.addColorStop(0, 'rgba(255, 255, 255, 0)')
-      thread.addColorStop(0.2, '#ffffff')
-      thread.addColorStop(0.8, '#ffffff')
-      thread.addColorStop(1, 'rgba(255, 255, 255, 0)')
-      ctx.globalAlpha = shown * 0.9
-      ctx.fillStyle = thread
-      ctx.fillRect(x0, lineY - unit, x1 - x0, 2 * unit)
-    }
-
-    // Corner marks framing the face, as on a viewfinder.
-    const x0 = left - pad
-    const x1 = right + pad
-    const y0 = top - pad
-    const y1 = bottom + pad
-    const arm = Math.min(x1 - x0, y1 - y0) * 0.14
-    ctx.beginPath()
-    for (const [x, y, dx, dy] of [
-      [x0, y0, 1, 1],
-      [x1, y0, -1, 1],
-      [x0, y1, 1, -1],
-      [x1, y1, -1, -1],
-    ]) {
-      ctx.moveTo(x + dx * arm, y)
-      ctx.lineTo(x, y)
-      ctx.lineTo(x, y + dy * arm)
-    }
-    ctx.globalAlpha = done >= 0 ? 1 - done : shown * 0.85
-    ctx.lineWidth = 2.5 * unit
-    ctx.strokeStyle = '#ffffff'
-    ctx.stroke()
     ctx.globalAlpha = 1
   }
 
@@ -208,10 +183,7 @@ export function setupScan(canvas: HTMLCanvasElement): Scan {
       }
 
       const measuring = progress !== null && face !== null
-      if (measuring && shown === 0) {
-        sweep = 0
-        accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || accent
-      }
+      if (measuring && shown === 0) sweep = 0
       if (measuring) {
         lastProgress = progress
         sweep += dt
