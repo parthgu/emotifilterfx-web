@@ -37,24 +37,24 @@ video.
 
 ## The creatures
 
-While an expression is read, the opening screen's creature for it peeks out from behind
-the picture, and goes back behind it when the expression ends, after a quarter of a
-second in case it was a flicker. Each has its own spot:
+While an expression is held, the opening screen's creature for it peeks out from behind
+the picture now and then: the yellow sun for happy, the blue droplet for sad, the orange
+hexagon for surprised, the red triangle for angry, the purple nub for wink and the pink
+cloud for a kiss.
 
-| Expression | Creature | Where it peeks |
-| --- | --- | --- |
-| Happy | Yellow sun | Up over the top edge, on the left |
-| Kiss | Pink cloud | Up over the top edge, in the middle |
-| Surprised | Orange hexagon | Up over the top edge, on the right |
-| Sad | Blue droplet | Out from the left edge |
-| Angry | Red triangle | Out from the right edge |
-| Wink | Purple nub | Out from the right edge, lower down |
+- It first comes out about half a second after the expression is read.
+- It stays out for one and a half to two and a half seconds, goes back, and after a
+  moment peeks out again somewhere else, picked at random: up over the top edge (left,
+  middle or right) or out from the left or right side. It moves to a different edge each
+  time when it can. None come from the bottom.
+- When the expression ends it goes back, after a quarter of a second in case it was a
+  flicker. A new expression sends it back and brings out its own creature.
 
-The top three need room above the picture that is clear of the top bar's buttons. Without
-it, as on a phone, they peek from a side instead. Where there is no room beside the
-picture either, a creature peeks in over the picture from its edge, a little smaller. It
-is never part of a saved photo or video. With reduced motion it fades in and out instead
-of sliding.
+A place on the top edge is only used where there is room above the picture clear of the
+top bar's buttons, so on a phone they peek from the sides. Where there is no room beside
+the picture either, a creature peeks in over the picture from its edge, a little smaller.
+It is never part of a saved photo or video. With reduced motion it fades in and out
+instead of sliding.
 
 ## Photos and video
 
