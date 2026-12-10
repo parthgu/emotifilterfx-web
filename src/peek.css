@@ -23,13 +23,16 @@
 .peek-blob {
   /* Behind the picture's edge, out of the window. */
   --x: var(--hidden-x);
+  --hidden-y: 0%;
+  --out-y: 0%;
   --turn: 0deg;
   position: absolute;
   top: 50%;
   width: var(--size);
   height: var(--size);
   margin-top: calc(var(--size) / -2);
-  transform: translateX(var(--x)) rotate(var(--turn));
+  --y: var(--hidden-y);
+  transform: translate(var(--x), var(--y)) rotate(var(--turn));
   /* Going back: quick, with no bounce. */
   transition: transform 280ms cubic-bezier(0.4, 0, 1, 1);
 }
@@ -58,9 +61,23 @@
   right: 0;
 }
 
+/* Comes up out of the window's bottom, over the picture's top edge, with
+   the lean peek.ts gives it. */
+.peek-pane[data-from='bottom'] .peek-blob {
+  --hidden-x: 0%;
+  --out-x: 0%;
+  --hidden-y: 100%;
+  --out-y: 34%;
+  top: auto;
+  bottom: 0;
+  left: 50%;
+  margin: 0 0 0 calc(var(--size) / -2);
+}
+
 /* Coming out: a little past where it stops, then back, like a spring. */
 .peek-pane[data-out] .peek-blob {
   --x: var(--out-x);
+  --y: var(--out-y);
   --turn: var(--lean);
   transition: transform 560ms cubic-bezier(0.34, 1.45, 0.64, 1);
 }
@@ -76,6 +93,7 @@
   .peek-blob,
   .peek-pane[data-out] .peek-blob {
     --x: var(--out-x);
+    --y: var(--out-y);
     --turn: 0deg;
     opacity: 0;
     transition: opacity 200ms linear;

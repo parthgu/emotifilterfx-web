@@ -38,14 +38,23 @@ video.
 ## The creatures
 
 While an expression is read, the opening screen's creature for it peeks out from behind
-the picture: the yellow sun for happy, the blue droplet for sad, the orange hexagon for
-surprised, the red triangle for angry, the purple nub for wink and the pink cloud for a
-kiss. Each has its own spot on the left or right edge. It goes back behind the picture
-when the expression ends, after a quarter of a second in case it was a flicker.
+the picture, and goes back behind it when the expression ends, after a quarter of a
+second in case it was a flicker. Each has its own spot:
 
-Where there is no room beside the picture, as on a phone, the creature peeks in over the
-picture from its edge instead, a little smaller. It is never part of a saved photo or
-video. With reduced motion it fades in and out instead of sliding.
+| Expression | Creature | Where it peeks |
+| --- | --- | --- |
+| Happy | Yellow sun | Up over the top edge, on the left |
+| Kiss | Pink cloud | Up over the top edge, in the middle |
+| Surprised | Orange hexagon | Up over the top edge, on the right |
+| Sad | Blue droplet | Out from the left edge |
+| Angry | Red triangle | Out from the right edge |
+| Wink | Purple nub | Out from the right edge, lower down |
+
+The top three need room above the picture that is clear of the top bar's buttons. Without
+it, as on a phone, they peek from a side instead. Where there is no room beside the
+picture either, a creature peeks in over the picture from its edge, a little smaller. It
+is never part of a saved photo or video. With reduced motion it fades in and out instead
+of sliding.
 
 ## Photos and video
 
