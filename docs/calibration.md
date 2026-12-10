@@ -16,11 +16,12 @@ The code is in `src/calibration.ts` (measuring, applying and storing) and
    **Start calibration**.
 2. A card at the top of the picture asks you to relax your face and look at the camera.
    After half a second to settle, every measurement is averaged for two seconds while a
-   ring on the card fills. Meanwhile the face is scanned: the debug view's dots appear on
-   it in green, and a wave runs down the face and back up, lighting the dots it passes and
-   leaving a fading trail. The dots grow brighter as measuring goes on, then all light up
-   and fade when it is done. Like the debug marks, the scan is on its own layer and never
-   appears in a photo or video. With reduced motion there is no wave.
+   ring on the card fills. Meanwhile the face is scanned: its mesh appears as fine green
+   dots, drawn in by a wave that runs down the face, and the wave keeps running down and
+   back up, lighting the dots it passes and leaving a soft trail. The dots grow a little
+   brighter as measuring goes on and ease away when it is done. Like the debug marks, the
+   scan is on its own layer and never appears in a photo or video. With reduced motion
+   there is no wave.
 3. The label over the picture says **Calibrated** and the filters start.
 
 Until the step is done no expression is read and no filter is drawn, a filter chosen by

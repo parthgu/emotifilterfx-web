@@ -1,5 +1,5 @@
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
-import { meshContours, POINTS, SIDE_A, SIDE_B } from './face-mesh.ts'
+import { POINTS, SIDE_A, SIDE_B } from './face-mesh.ts'
 
 export interface Scan {
   /**
@@ -8,35 +8,40 @@ export interface Scan {
    * being measured, as fractions of the picture.
    */
   frame(face: NormalizedLandmark[] | null, mirrored: boolean, progress: number | null, dt: number): void
-  /** Lights the whole mesh once and fades it out: the face has been measured. */
-  finish(): void
   /** Takes everything off at once, as when the camera stops. */
   clear(): void
 }
 
-// Seconds for the mesh to fade in and out as measuring starts and stops.
-const FADE_SECONDS = 0.25
+// Seconds for the mesh to fade in as measuring starts, and out as it stops.
+const FADE_IN_SECONDS = 0.5
+const FADE_OUT_SECONDS = 0.7
 // Seconds for the wave to cross the face once; it goes down and comes back up.
 const PASS_SECONDS = 1.1
-// Seconds the finished mesh takes to flash and fade.
-const FINISH_SECONDS = 0.7
 
 // How far the wave's lit front reaches ahead of it, and how long the trail it
 // leaves behind is, as fractions of the face's height.
-const FRONT = 0.05
-const TRAIL = 0.22
+const FRONT = 0.06
+const TRAIL = 0.2
 
-// The scan's green, and the paler green of a dot the wave is on.
-const GREEN = '#30d158'
-const LIT = '#c9ffd6'
+// The system's green, and the pale green of a dot the wave is on. A dot's
+// colour is picked from SHADES steps between the two.
+const GREEN = [48, 209, 88]
+const LIT = [222, 255, 230]
+const SHADES = 12
+const COLOURS = Array.from({ length: SHADES + 1 }, (_, step) => {
+  const t = step / SHADES
+  const [r, g, b] = GREEN.map((c, i) => Math.round(c + (LIT[i] - c) * t))
+  return `rgb(${r}, ${g}, ${b})`
+})
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t)
 
 /**
- * The look of calibration: the debug view's dots on the face, in green, lit
- * by a wave that runs down the face and back up while the resting face is
- * measured. The dots grow brighter as measuring goes on, so the face reads as
- * being scanned, and when it is done they all light up and fade away.
+ * The look of calibration: the face's mesh as fine green dots, lit by a wave
+ * that runs down the face and back up while the resting face is measured.
+ * The first pass draws the mesh in as it goes; after that the wave only
+ * brightens the dots it passes, leaving a soft trail. The mesh grows a little
+ * brighter as measuring goes on, and eases away when it stops.
  *
  * Like the debug marks it has a canvas of its own laid over the picture, so it
  * never appears in a photo or video.
@@ -60,17 +65,15 @@ export function setupScan(canvas: HTMLCanvasElement): Scan {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const xs = new Float32Array(POINTS)
   const ys = new Float32Array(POINTS)
-  /** How lit each dot is by the wave, 0 to 1. */
   const glows = new Float32Array(POINTS)
+  const alphas = new Float32Array(POINTS)
 
-  /** How much of the scan is showing, 0 to 1. */
+  /** How far the scan has faded in, 0 to 1; eased when drawn. */
   let shown = 0
   /** Seconds the wave has been moving. */
   let sweep = 0
-  /** How far measuring had got, for the mesh's brightness as it fades out. */
+  /** How far measuring has got, for the mesh's brightness. */
   let lastProgress = 0
-  /** Seconds left of the finishing flash; 0 when there is none. */
-  let finishing = 0
   let drawn = false
 
   function wipe(): void {
@@ -92,103 +95,76 @@ export function setupScan(canvas: HTMLCanvasElement): Scan {
     }
     const tall = Math.max(1, bottom - top)
 
-    // Sizes follow the face, within limits: a little larger than the debug
-    // view's dots, so the scan is easy to see.
+    // Fine dots whose size follows the face, within limits.
     const faceWidth = Math.hypot(xs[SIDE_B] - xs[SIDE_A], ys[SIDE_B] - ys[SIDE_A])
-    const dot = Math.min(3 * unit, Math.max(1.2 * unit, faceWidth / 100))
-    const line = Math.min(1.4 * unit, Math.max(0.8 * unit, faceWidth / 260))
-    const edge = 0.5 * unit
+    const radius = Math.min(1.3 * unit, Math.max(0.6 * unit, faceWidth / 300))
 
-    // While measuring, the wave lights the dots it is on and leaves a fading
-    // trail behind it. At the finish every dot lights up and the lot fades.
-    const done = finishing > 0 ? 1 - finishing / FINISH_SECONDS : -1
-    if (done >= 0) {
-      glows.fill(reduceMotion.matches ? 0 : 1 - done, 0, count)
-    } else if (reduceMotion.matches) {
-      glows.fill(0, 0, count)
-    } else {
-      const phase = (sweep / PASS_SECONDS) % 2
-      const down = phase < 1
-      // From a little above the face to a little below it, so the wave
-      // enters and leaves rather than starting on the forehead.
-      const front = -FRONT + (1 + 2 * FRONT) * smoothstep(down ? phase : 2 - phase)
-      for (let i = 0; i < count; i++) {
-        const along = (ys[i] - top) / tall
-        const ahead = down ? along - front : front - along
-        glows[i] = ahead > 0 ? Math.exp(-((ahead / FRONT) ** 2)) : Math.exp(ahead / TRAIL)
-      }
-    }
-    const base = done >= 0 ? 1 - done : shown * (0.5 + 0.35 * lastProgress)
-    const lit = done >= 0 ? 1 - done : shown
+    const moving = !reduceMotion.matches
+    const phase = (sweep / PASS_SECONDS) % 2
+    const down = phase < 1
+    // From a little above the face to a little below it, so the wave enters
+    // and leaves rather than starting on the forehead.
+    const front = -FRONT + (1 + 2 * FRONT) * smoothstep(down ? phase : 2 - phase)
+    // The first pass down draws the mesh in: dots below the wave are not
+    // there yet.
+    const drawingIn = moving && sweep < PASS_SECONDS
+
+    const fade = smoothstep(shown)
+    const base = 0.45 + 0.25 * lastProgress
 
     ctx.clearRect(0, 0, width, height)
     drawn = true
 
-    // The outlines, faint, under the dots.
-    ctx.beginPath()
-    for (const { start, end } of meshContours()) {
-      if (start >= count || end >= count) continue
-      ctx.moveTo(xs[start], ys[start])
-      ctx.lineTo(xs[end], ys[end])
+    // Each dot's brightness, and how far the wave lights it.
+    for (let i = 0; i < count; i++) {
+      let glow = 0
+      let there = 1
+      if (moving) {
+        const along = (ys[i] - top) / tall
+        const ahead = down ? along - front : front - along
+        glow = ahead > 0 ? Math.exp(-((ahead / FRONT) ** 2)) : Math.exp(ahead / TRAIL)
+        if (drawingIn && ahead > 0) there = glow
+      }
+      glows[i] = glow
+      alphas[i] = fade * there * (base + (1 - base) * glow)
     }
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.globalAlpha = base * 0.4
-    ctx.lineWidth = line
-    ctx.strokeStyle = GREEN
-    ctx.stroke()
 
-    // A dark edge under every dot, so they show on any picture.
-    ctx.globalAlpha = base * 0.5
+    // A faint dark edge under the dots, in one go, so they show on light
+    // skin too.
+    ctx.globalAlpha = fade * 0.3
     ctx.fillStyle = '#000000'
     ctx.beginPath()
     for (let i = 0; i < count; i++) {
-      const size = dot * (1 + glows[i] * 0.6) + 2 * edge
-      ctx.rect(xs[i] - size / 2, ys[i] - size / 2, size, size)
+      if (alphas[i] < 0.1) continue
+      const r = radius * (1 + 0.5 * glows[i]) + 0.5 * unit
+      ctx.moveTo(xs[i] + r, ys[i])
+      ctx.arc(xs[i], ys[i], r, 0, Math.PI * 2)
     }
     ctx.fill()
 
-    // A soft halo round the dots the wave is on.
-    ctx.fillStyle = GREEN
     for (let i = 0; i < count; i++) {
-      if (glows[i] < 0.2) continue
-      ctx.globalAlpha = lit * glows[i] * 0.22
+      if (alphas[i] < 0.02) continue
+      ctx.globalAlpha = alphas[i]
+      ctx.fillStyle = COLOURS[Math.round(glows[i] * SHADES)]
       ctx.beginPath()
-      ctx.arc(xs[i], ys[i], dot * 2.2, 0, Math.PI * 2)
+      ctx.arc(xs[i], ys[i], radius * (1 + 0.5 * glows[i]), 0, Math.PI * 2)
       ctx.fill()
-    }
-
-    // The dots: green, growing and turning pale as the wave lights them.
-    for (let i = 0; i < count; i++) {
-      const glow = glows[i]
-      const size = dot * (1 + glow * 0.6)
-      ctx.globalAlpha = Math.min(1, base + lit * glow)
-      ctx.fillStyle = glow > 0.55 ? LIT : GREEN
-      ctx.fillRect(xs[i] - size / 2, ys[i] - size / 2, size, size)
     }
     ctx.globalAlpha = 1
   }
 
   return {
     frame(face, mirrored, progress, dt) {
-      if (finishing > 0) {
-        finishing = Math.max(0, finishing - dt)
-        if (finishing > 0 && face) {
-          overlay.hidden = false
-          draw(face, mirrored)
-          return
-        }
-        finishing = 0
-        shown = 0
-      }
-
       const measuring = progress !== null && face !== null
       if (measuring && shown === 0) sweep = 0
-      if (measuring) {
-        lastProgress = progress
-        sweep += dt
-      }
-      shown = Math.min(1, Math.max(0, shown + (measuring ? dt : -dt) / FADE_SECONDS))
+      if (measuring) lastProgress = progress
+      // The wave keeps moving while the mesh fades out, so it eases away
+      // rather than freezing.
+      sweep += dt
+      shown = Math.min(
+        1,
+        Math.max(0, shown + (measuring ? dt / FADE_IN_SECONDS : -dt / FADE_OUT_SECONDS)),
+      )
 
       if (shown === 0 || !face) {
         wipe()
@@ -199,13 +175,7 @@ export function setupScan(canvas: HTMLCanvasElement): Scan {
       draw(face, mirrored)
     },
 
-    finish() {
-      finishing = FINISH_SECONDS
-      lastProgress = 1
-    },
-
     clear() {
-      finishing = 0
       shown = 0
       wipe()
       overlay.hidden = true
